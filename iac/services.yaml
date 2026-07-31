@@ -124,6 +124,9 @@ Resources:
                   - !Sub 'arn:aws:iam::${AWS::AccountId}:role/my-app-s3-server-role'
                   - !Sub 'arn:aws:iam::${AWS::AccountId}:role/devine-s3-role'
                   - !Sub 'arn:aws:iam::${AWS::AccountId}:user/devine-admin'
+                  # qa(OCI) 호스트는 EC2 인스턴스 프로파일을 쓸 수 없어
+                  # devine-s3-only 정적 키로 config/.env.qa 를 받아간다.
+                  - !Sub 'arn:aws:iam::${AWS::AccountId}:user/devine-s3-only'
                   - !Sub 'arn:aws:iam::${AWS::AccountId}:root'
 
   # --- CloudFront OAC ---
