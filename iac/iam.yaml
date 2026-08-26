@@ -43,6 +43,35 @@ Resources:
               - s3:DeleteObject
             Resource: !Sub 'arn:aws:s3:::${PublicBucketName}/*'
 
+  # dev.devine.kr 인증서 자동 갱신(certbot dns-route53 플러그인) 전용.
+  # OCI svc 인스턴스가 devine-s3-only 키로 DNS-01 챌린지 TXT 레코드를 등록/삭제한다.
+  # HostedZone은 ServicesStack(IAMStack 이후 생성)에 있어 ARN을 참조할 수 없으므로
+  # Resource는 와일드카드로 두고 Condition으로 레코드명·타입을 고정한다.
+  DevineCertbotRoute53Policy:
+    DeletionPolicy: Delete
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: devine-certbot-route53-policy
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ListZonesAndPollChange
+            Effect: Allow
+            Action:
+              - route53:ListHostedZones
+              - route53:GetChange
+            Resource: '*'
+          - Sid: OnlyAcmeChallengeTxtRecord
+            Effect: Allow
+            Action: route53:ChangeResourceRecordSets
+            Resource: 'arn:aws:route53:::hostedzone/*'
+            Condition:
+              'ForAllValues:StringEquals':
+                'route53:ChangeResourceRecordSetsNormalizedRecordNames':
+                  - _acme-challenge.dev.devine.kr
+                'route53:ChangeResourceRecordSetsRecordTypes':
+                  - TXT
+
 
   StorageLensViewerPolicy:
     DeletionPolicy: Delete
@@ -110,6 +139,7 @@ Resources:
       ManagedPolicyArns:
         - !Ref DevinePrivateBucketPolicy
         - !Ref DevinePublicBucketPolicy
+        - !Ref DevineCertbotRoute53Policy
 
   DevineHeoUser:
     DeletionPolicy: Retain
