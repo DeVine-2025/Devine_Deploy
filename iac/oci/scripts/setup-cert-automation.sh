@@ -14,8 +14,8 @@
 #     → deploy hook     OCI LB에 새 인증서 등록 + 리스너 전환
 #
 # 선행 조건
-#   1) oci/iam-cert-automation.tf apply → instance principal 부여
-#   2) devine-s3-only 유저에 DevineCertbotRoute53Policy 부착 (iac/iam.yaml)
+#   1) iac/oci/iam-cert-automation.tf apply → instance principal 부여
+#   2) devine-s3-only 유저에 DevineCertbotRoute53Policy 부착 (iac/aws/cloudformation/iam.yaml)
 #
 # 사용법:
 #   sudo ./setup-cert-automation.sh
@@ -57,7 +57,7 @@ COMPARTMENT_ID=$(curl -sf -H "Authorization: Bearer Oracle" \
 echo "  → LB 조회 성공 (권한 정상)"
 
 echo "── 4/6 Route53 자격증명 확인 ──"
-# devine-s3-only 유저 키를 재사용한다 (iac/iam.yaml의 DevineCertbotRoute53Policy).
+# devine-s3-only 유저 키를 재사용한다 (iac/aws/cloudformation/iam.yaml의 DevineCertbotRoute53Policy).
 # 이미 배치된 자격증명이 있으면 덮어쓰지 않는다 — S3 접근이 깨지면 안 되므로.
 install -d -m 700 /root/.aws
 if [[ -s /root/.aws/credentials ]]; then
@@ -82,7 +82,7 @@ chmod 600 /root/.aws/credentials /root/.aws/config
 # Route53 권한이 실제로 붙어 있는지 확인 (정책 부착 누락을 여기서 잡는다)
 if ! aws route53 list-hosted-zones --query 'HostedZones[0].Name' --output text >/dev/null 2>&1; then
   echo "ERROR: Route53 조회 실패. devine-s3-only 유저에 DevineCertbotRoute53Policy 가"
-  echo "       부착되었는지 확인하세요 (iac/iam.yaml 배포 필요)."
+  echo "       부착되었는지 확인하세요 (iac/aws/cloudformation/iam.yaml 배포 필요)."
   exit 1
 fi
 echo "  → Route53 조회 성공 (권한 정상)"
