@@ -31,7 +31,7 @@ resource "oci_identity_policy" "developers" {
 
   statements = [
     "Allow group devine-developers to read all-resources in tenancy",
-    "Allow group devine-developers to manage instance-family in tenancy where any {request.permission != 'INSTANCE_DELETE', request.permission != 'INSTANCE_CREATE'}",
+    "Allow group devine-developers to manage instance-family in tenancy where all {request.permission != 'INSTANCE_DELETE', request.permission != 'INSTANCE_CREATE'}",
     "Allow group devine-developers to manage compute-management-family in tenancy",
     "Allow group devine-developers to manage load-balancers in tenancy where request.permission != 'LOAD_BALANCER_DELETE'",
     "Allow group devine-developers to use virtual-network-family in tenancy",
