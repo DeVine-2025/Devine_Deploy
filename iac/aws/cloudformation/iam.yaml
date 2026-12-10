@@ -167,15 +167,6 @@ Resources:
         - arn:aws:iam::aws:policy/AdministratorAccess
         - arn:aws:iam::aws:policy/IAMUserChangePassword
 
-  DevineFormerUser:
-    DeletionPolicy: Delete
-    Type: AWS::IAM::User
-    Properties:
-      UserName: devine-former
-      Path: /
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/ReadOnlyAccess
-
 Outputs:
   InstanceProfileName:
     Value: !Ref DevineInstanceProfile

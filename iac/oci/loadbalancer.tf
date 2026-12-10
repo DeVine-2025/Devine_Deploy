@@ -44,20 +44,6 @@ resource "oci_load_balancer_backend" "svc" {
   offline          = false
 }
 
-resource "oci_load_balancer_certificate" "main" {
-  load_balancer_id   = oci_load_balancer_load_balancer.main.id
-  certificate_name   = "devine-kr-cert"
-  public_certificate = try(file(var.ssl_certificate_path), "")
-  private_key        = try(file(var.ssl_private_key_path), "")
-
-  lifecycle {
-    create_before_destroy = true
-    # 인증서 갱신(certbot)은 별도 파이프라인에서 이름을 회전시키며 업로드.
-    # 내용 변경으로 인한 재생성/드리프트 방지.
-    ignore_changes = [public_certificate, private_key]
-  }
-}
-
 # HTTP(80) → HTTPS 리다이렉트
 resource "oci_load_balancer_listener" "http" {
   load_balancer_id         = oci_load_balancer_load_balancer.main.id
@@ -81,7 +67,8 @@ resource "oci_load_balancer_listener" "https" {
   protocol                 = "HTTP"
 
   ssl_configuration {
-    certificate_name        = oci_load_balancer_certificate.main.certificate_name
+    # 인증서는 certbot 갱신 때 Terraform 밖에서 등록·회전된다
+    certificate_name        = "dev_devine_20261024_203615"
     cipher_suite_name       = "oci-modern-ssl-cipher-suite-v1"
     protocols               = ["TLSv1.2"]
     server_order_preference = "ENABLED"

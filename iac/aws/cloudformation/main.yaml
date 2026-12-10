@@ -153,8 +153,6 @@ Outputs:
     Value: !GetAtt SecurityStack.Outputs.DbSecurityGroupId
   ProdInstanceId:
     Value: !GetAtt ComputeStack.Outputs.ProdInstanceId
-  PrivateInstanceId:
-    Value: !GetAtt ComputeStack.Outputs.PrivateInstanceId
   ProdPublicIP:
     Value: !GetAtt ComputeStack.Outputs.ProdPublicIP
   EC2DistributionDomainName:

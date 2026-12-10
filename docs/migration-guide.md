@@ -40,7 +40,7 @@ CloudFormation Nested Stack은 템플릿이 S3에 있어야 합니다.
 aws s3 mb s3://$PRIVATE_BUCKET --region ap-northeast-2
 
 # 템플릿 업로드
-aws s3 sync iac/ s3://$PRIVATE_BUCKET/cloudformation/ \
+aws s3 sync iac/aws/cloudformation/ s3://$PRIVATE_BUCKET/cloudformation/ \
   --exclude "*" --include "*.yaml"
 
 # 확인
@@ -79,7 +79,7 @@ aws acm describe-certificate \
 
 ```bash
 aws cloudformation deploy \
-  --template-file iac/main.yaml \
+  --template-file iac/aws/cloudformation/main.yaml \
   --stack-name devine-prod \
   --region ap-northeast-2 \
   --capabilities CAPABILITY_NAMED_IAM \
@@ -125,10 +125,10 @@ aws route53 get-hosted-zone --id $HOSTED_ZONE_ID \
 
 ## Step 6. ACM 인증서 검증 레코드 업데이트
 
-Step 3에서 메모한 ACM 검증 CNAME 값으로 `iac/services.yaml`의 `AcmValidationRecord`를 수정합니다:
+Step 3에서 메모한 ACM 검증 CNAME 값으로 `iac/aws/cloudformation/services.yaml`의 `AcmValidationRecord`를 수정합니다:
 
 ```yaml
-# iac/services.yaml
+# iac/aws/cloudformation/services.yaml
   AcmValidationRecord:
     Properties:
       Name: <Step 3에서 확인한 Name>      # _xxx...devine.kr.
@@ -139,11 +139,11 @@ Step 3에서 메모한 ACM 검증 CNAME 값으로 `iac/services.yaml`의 `AcmVal
 수정 후 템플릿 재업로드 및 스택 업데이트:
 
 ```bash
-aws s3 sync iac/ s3://$PRIVATE_BUCKET/cloudformation/ \
+aws s3 sync iac/aws/cloudformation/ s3://$PRIVATE_BUCKET/cloudformation/ \
   --exclude "*" --include "*.yaml"
 
 aws cloudformation deploy \
-  --template-file iac/main.yaml \
+  --template-file iac/aws/cloudformation/main.yaml \
   --stack-name devine-prod \
   --region ap-northeast-2 \
   --capabilities CAPABILITY_NAMED_IAM \

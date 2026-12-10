@@ -68,35 +68,6 @@ Resources:
           chmod +x /tmp/setup-prod.sh
           bash /tmp/setup-prod.sh >> /var/log/devine-setup.log 2>&1
 
-  PrivateInstance:
-    DeletionPolicy: Delete
-    Type: AWS::EC2::Instance
-    Properties:
-      InstanceType: t3.micro
-      ImageId: ami-0596f7562954deb8e
-      KeyName: !Ref KeyName
-      SubnetId: !Ref PrivateSubnetDbId
-      SecurityGroupIds:
-        - !Ref DbSecurityGroupId
-      IamInstanceProfile: !Ref InstanceProfileName
-      EbsOptimized: true
-      BlockDeviceMappings:
-        - DeviceName: /dev/sda1
-          Ebs:
-            VolumeType: gp3
-            VolumeSize: 20
-            Iops: 3000
-            DeleteOnTermination: true
-      MetadataOptions:
-        HttpTokens: required
-        HttpPutResponseHopLimit: 2
-        HttpEndpoint: enabled
-      Tags:
-        - Key: Name
-          Value: devine-private-instance
-      CreditSpecification:
-        CPUCredits: standard
-
   ProdEIPAssociation:
     DeletionPolicy: Delete
     Type: AWS::EC2::EIPAssociation
@@ -107,8 +78,6 @@ Resources:
 Outputs:
   ProdInstanceId:
     Value: !Ref ProdInstance
-  PrivateInstanceId:
-    Value: !Ref PrivateInstance
   ProdPublicIP:
     Value: !Ref ProdEIP
   ProdEIPPublicIp:
