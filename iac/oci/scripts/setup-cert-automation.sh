@@ -49,7 +49,6 @@ install -d -m 700 /root/.aws
 if [[ ! -s /root/.aws/credentials ]]; then
   [[ -n "${AWS_ACCESS_KEY_ID:-}" && -n "${AWS_SECRET_ACCESS_KEY:-}" ]] \
     || { echo "자격증명 파일이 없으면 AWS 키 환경변수 두 개를 넘겨야 합니다"; exit 1; }
-  # 키는 certbot dns-route53이 쓰는 root 자격증명 파일에 저장한다
   HOME=/root aws configure set region ap-northeast-2
   HOME=/root aws configure set aws_access_key_id "$AWS_ACCESS_KEY_ID"
   HOME=/root aws configure set aws_secret_access_key "$AWS_SECRET_ACCESS_KEY"

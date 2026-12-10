@@ -32,7 +32,7 @@ apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin do
 usermod -aG docker ubuntu
 systemctl enable docker && systemctl start docker
 
-# 레포 클론 (compose 파일은 레포의 db/docker-compose.yml을 쓴다)
+# 레포 클론
 git clone "${REPO_URL}" "${DEPLOY_DIR}"
 
 # S3에서 .env 받기

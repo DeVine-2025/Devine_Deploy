@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-# certbot deploy hook: /etc/letsencrypt/renewal-hooks/deploy/ 에 둔다.
 # nginx 컨테이너는 /etc/letsencrypt를 마운트하지 않으므로 갱신된 인증서를 compose 쪽으로 복사한다.
 
 # api.devine.kr 인증서가 갱신된 경우에만 실행
