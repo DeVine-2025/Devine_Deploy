@@ -35,9 +35,6 @@ systemctl enable docker && systemctl start docker
 # 레포 클론 (compose 파일은 레포의 db/docker-compose.yml을 쓴다)
 git clone "${REPO_URL}" "${DEPLOY_DIR}"
 
-# db/docker-compose.yml이 postgres 데이터를 /mnt/pgdata/postgres에 bind mount한다
-mkdir -p /mnt/pgdata/postgres
-
 # S3에서 .env 받기
 aws s3 cp "s3://${PRIVATE_BUCKET}/config/db/.env" "${DB_DIR}/.env"
 chown -R ubuntu:ubuntu "${DEPLOY_DIR}"
