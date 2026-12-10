@@ -19,6 +19,20 @@ Resources:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Ref PublicBucketName
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - GET
+              - PUT
+              - POST
+              - DELETE
+              - HEAD
+            AllowedOrigins:
+              - '*'
+            ExposedHeaders:
+              - ETag
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -257,6 +271,18 @@ Resources:
     Properties:
       HostedZoneId: !Ref HostedZone
       Name: qa.devine.kr.
+      Type: CNAME
+      TTL: 300
+      ResourceRecords:
+        - f1fdbc919cea6d62.vercel-dns-017.com.
+
+  # admin - Vercel
+  AdminRecord:
+    DeletionPolicy: Delete
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: admin.devine.kr.
       Type: CNAME
       TTL: 300
       ResourceRecords:

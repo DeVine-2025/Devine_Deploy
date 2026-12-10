@@ -60,6 +60,8 @@ resource "oci_core_instance" "db" {
       create_vnic_details[0].defined_tags,
       # cloud-init은 최초 부팅에만 실행되는데 바뀌면 인스턴스를 교체하므로 무시
       metadata["user_data"],
+      # 이미지는 최신 Ubuntu를 조회하므로 새 이미지가 나와도 부트 볼륨을 교체하지 않게 무시
+      source_details[0].source_id,
     ]
   }
 }
@@ -107,6 +109,8 @@ resource "oci_core_instance" "svc" {
       create_vnic_details[0].defined_tags,
       # cloud-init은 최초 부팅에만 실행되는데 바뀌면 인스턴스를 교체하므로 무시
       metadata["user_data"],
+      # 이미지는 최신 Ubuntu를 조회하므로 새 이미지가 나와도 부트 볼륨을 교체하지 않게 무시
+      source_details[0].source_id,
     ]
   }
 }

@@ -40,7 +40,3 @@ variable "ssh_allow_cidrs" {
   type    = list(string)
   default = ["0.0.0.0/0"]
 }
-
-# ── SSL 인증서 (Let's Encrypt) ──
-variable "ssl_certificate_path" { type = string }
-variable "ssl_private_key_path" { type = string }
