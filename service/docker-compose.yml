@@ -16,7 +16,7 @@ services:
       - API_PORT=${API_PORT}
       - REALTIME_PORT=${REALTIME_PORT}
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d        # Nginx 설정 파일
+      - ${NGINX_CONF_DIR:-./nginx/conf.d}:/etc/nginx/conf.d        # Nginx 설정 파일
       - ./nginx/templates:/etc/nginx/templates  # envsubst 템플릿
       - ./nginx/ssl:/etc/nginx/ssl              # SSL 인증서 파일
       - ./nginx/log:/var/log/nginx              # 로그 파일
@@ -77,8 +77,8 @@ services:
     image: ${DOCKER_USERNAME}/devine-ai:${DOCKER_IMAGE_TAG:-latest}
     container_name: devine-ai
     restart: unless-stopped
-    mem_limit: 128m
-    memswap_limit: 1536m
+    mem_limit: ${AI_MEM_LIMIT:-128m}
+    memswap_limit: ${AI_MEMSWAP_LIMIT:-1536m}
     expose:
       - "${FAST_PORT}"
     env_file:
