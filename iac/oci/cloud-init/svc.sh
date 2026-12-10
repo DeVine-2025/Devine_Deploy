@@ -1,19 +1,24 @@
-  #!/bin/bash
+#!/bin/bash
 set -euo pipefail
 
 # ──────────────────────────────────────
-# DeVine Dev - 서비스 인스턴스 초기화 (ARM64)
+# DeVine QA - 서비스 인스턴스 초기화 (ARM64)
 # Nginx + API + Realtime + AI
+# TLS는 OCI LB가 종료한다. 인증서 자동 갱신은 부팅 뒤 scripts/setup-cert-automation.sh로 따로 구성한다.
 # ──────────────────────────────────────
 
 export DEBIAN_FRONTEND=noninteractive
 
+REPO_URL="https://github.com/DeVine-2025/Devine_Deploy"
+DEPLOY_DIR="/home/ubuntu/Devine_Deploy"
+SERVICE_DIR="${DEPLOY_DIR}/service"
+
 # 시스템 업데이트
 apt-get update -y
 apt-get upgrade -y
+apt-get install -y ca-certificates curl gnupg git jq unzip
 
 # Docker 설치
-apt-get install -y ca-certificates curl gnupg git
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 chmod a+r /etc/apt/keyrings/docker.gpg
@@ -25,23 +30,21 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.
 apt-get update -y
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-# ubuntu 사용자를 docker 그룹에 추가
 usermod -aG docker ubuntu
-
-# Docker 서비스 시작
 systemctl enable docker
 systemctl start docker
 
-# 작업 디렉토리 준비
-mkdir -p /home/ubuntu/service/nginx/conf.d
-mkdir -p /home/ubuntu/service/nginx/ssl
-mkdir -p /home/ubuntu/service/nginx/log
-mkdir -p /home/ubuntu/service/logs/{backend,realtime,ai}
-chown -R ubuntu:ubuntu /home/ubuntu/service
+# AWS CLI v2 (CD가 S3에서 .env를 받는다)
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip" -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp
+/tmp/aws/install
+rm -rf /tmp/aws /tmp/awscliv2.zip
 
-# 유휴 자원 회수 방지용 healthcheck cron
-cat > /etc/cron.d/devine-keepalive << 'CRON'
-*/5 * * * * root curl -sf http://localhost/actuator/health > /dev/null 2>&1 || true
-CRON
+# 레포 클론 + compose가 마운트하는 디렉토리
+git clone "${REPO_URL}" "${DEPLOY_DIR}"
+mkdir -p "${SERVICE_DIR}/logs/"{api,realtime,ai}
+mkdir -p "${SERVICE_DIR}/nginx/"{ssl,log}
+chmod -R 777 "${SERVICE_DIR}/logs"
+chown -R ubuntu:ubuntu "${DEPLOY_DIR}"
 
-echo "=== DeVine Dev SVC setup complete ==="
+echo "=== DeVine QA SVC setup complete. ubuntu의 ~/.aws 자격증명을 넣은 뒤 CD로 배포한다. ==="

@@ -4,16 +4,20 @@ set -euo pipefail
 # ──────────────────────────────────────
 # DeVine Prod - DB 인스턴스 초기화 (Private Subnet)
 # PostgreSQL (pgvector) + Valkey
+# DB 인스턴스는 CloudFormation 밖에서 만들었으므로 새로 띄울 때 root로 직접 실행한다.
+#   sudo PRIVATE_BUCKET_NAME=<버킷> bash setup-db.sh
 # ──────────────────────────────────────
 
 export DEBIAN_FRONTEND=noninteractive
 
 PRIVATE_BUCKET="${PRIVATE_BUCKET_NAME}"
-DB_DIR="/home/ubuntu/db"
+REPO_URL="https://github.com/DeVine-2025/Devine_Deploy"
+DEPLOY_DIR="/home/ubuntu/Devine_Deploy"
+DB_DIR="${DEPLOY_DIR}/db"
 
 # 시스템 업데이트
 apt-get update -y && apt-get upgrade -y
-apt-get install -y ca-certificates curl gnupg awscli
+apt-get install -y ca-certificates curl gnupg git awscli
 
 # Docker 설치
 install -m 0755 -d /etc/apt/keyrings
@@ -28,19 +32,16 @@ apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin do
 usermod -aG docker ubuntu
 systemctl enable docker && systemctl start docker
 
-# 작업 디렉토리 준비
-mkdir -p "$DB_DIR"
+# 레포 클론 (compose 파일은 레포의 db/docker-compose.yml을 쓴다)
+git clone "${REPO_URL}" "${DEPLOY_DIR}"
 
-# S3에서 설정 파일 pull
-aws s3 cp "s3://${PRIVATE_BUCKET}/config/db/docker-compose.yml" "$DB_DIR/docker-compose.yml"
-aws s3 cp "s3://${PRIVATE_BUCKET}/config/db/.env"               "$DB_DIR/.env"
-chown -R ubuntu:ubuntu "$DB_DIR"
+# db/docker-compose.yml이 postgres 데이터를 /mnt/pgdata/postgres에 bind mount한다
+mkdir -p /mnt/pgdata/postgres
+
+# S3에서 .env 받기
+aws s3 cp "s3://${PRIVATE_BUCKET}/config/db/.env" "${DB_DIR}/.env"
+chown -R ubuntu:ubuntu "${DEPLOY_DIR}"
 
 cd "$DB_DIR" && docker compose up -d
-
-# keepalive cron
-cat > /etc/cron.d/devine-keepalive << 'CRON'
-*/5 * * * * root docker exec devine-postgres pg_isready -U postgres > /dev/null 2>&1 || true
-CRON
 
 echo "=== DeVine Private DB setup complete ==="

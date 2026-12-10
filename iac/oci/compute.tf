@@ -58,6 +58,8 @@ resource "oci_core_instance" "db" {
     ignore_changes = [
       defined_tags,
       create_vnic_details[0].defined_tags,
+      # cloud-init은 최초 부팅에만 실행되는데 바뀌면 인스턴스를 교체하므로 무시
+      metadata["user_data"],
     ]
   }
 }
@@ -103,6 +105,8 @@ resource "oci_core_instance" "svc" {
     ignore_changes = [
       defined_tags,
       create_vnic_details[0].defined_tags,
+      # cloud-init은 최초 부팅에만 실행되는데 바뀌면 인스턴스를 교체하므로 무시
+      metadata["user_data"],
     ]
   }
 }
