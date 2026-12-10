@@ -40,7 +40,7 @@ unzip -q /tmp/awscliv2.zip -d /tmp
 /tmp/aws/install
 rm -rf /tmp/aws /tmp/awscliv2.zip
 
-# 레포 클론 + compose가 마운트하는 디렉토리
+# 레포 클론
 git clone "${REPO_URL}" "${DEPLOY_DIR}"
 mkdir -p "${SERVICE_DIR}/logs/"{api,realtime,ai}
 mkdir -p "${SERVICE_DIR}/nginx/"{ssl,log}

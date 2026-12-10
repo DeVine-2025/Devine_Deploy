@@ -10,7 +10,6 @@ services:
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
     volumes:
-      # 기본은 named volume(운영 AWS). QA(OCI)는 .env의 POSTGRES_DATA=/mnt/pgdata/postgres로 Block Volume에 둔다
       - ${POSTGRES_DATA:-postgres_data}:/var/lib/postgresql/data
     networks:
       - devine-network

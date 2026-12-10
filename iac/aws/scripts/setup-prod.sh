@@ -51,7 +51,6 @@ chown -R ubuntu:ubuntu "${DEPLOY_DIR}"
 aws s3 cp "s3://${PRIVATE_BUCKET}/config/.env.prod" "${SERVICE_DIR}/.env"
 chown ubuntu:ubuntu "${SERVICE_DIR}/.env"
 
-# 인증서 갱신 deploy hook: 갱신된 인증서를 nginx 마운트 경로로 복사
 install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
 install -m 755 "${DEPLOY_DIR}/iac/aws/scripts/devine-nginx-sync.sh" \
   /etc/letsencrypt/renewal-hooks/deploy/devine-nginx-sync.sh
