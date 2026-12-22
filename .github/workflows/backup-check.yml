@@ -23,6 +23,7 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_BACKUP_CHECK_ROLE_ARN }}
           aws-region: ap-northeast-2
+          mask-aws-account-id: true
 
       - name: 최신 덤프가 26시간 안에 있는지
         env:

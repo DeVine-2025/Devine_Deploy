@@ -207,7 +207,7 @@ resource "aws_iam_role_policy" "restore_check_runner" {
         Effect    = "Allow"
         Action    = "ec2:RunInstances"
         Resource  = "arn:aws:ec2:${var.region}::image/*"
-        Condition = { StringEquals = { "ec2:Owner" = "099720109477" } }
+        Condition = { StringEquals = { "ec2:Owner" = "amazon" } } # Canonical 공식 AMI도 별칭 amazon으로 평가된다
       },
       {
         Sid    = "LaunchResources"

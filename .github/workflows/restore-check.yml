@@ -23,6 +23,7 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_RESTORE_CHECK_ROLE_ARN }}
           aws-region: ap-northeast-2
+          mask-aws-account-id: true
 
       - name: 검증 인스턴스 실행
         run: |
