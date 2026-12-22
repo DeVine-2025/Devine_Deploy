@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+exec > >(tee -a /var/log/devine-init.log) 2>&1
+
+cat > /etc/devine.conf <<'CONF'
+ENV=${env}
+ROLE=${role}
+DOMAIN=${domain}
+VAULT_ID=${vault_id}
+DB_IP=${db_ip}
+CONF
+chmod 644 /etc/devine.conf
+SWAP_GB=${swap_gb}
+DEPLOY_SSH_PUBLIC_KEY='${deploy_key}'
