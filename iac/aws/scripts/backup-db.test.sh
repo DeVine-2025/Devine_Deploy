@@ -54,4 +54,6 @@ if CONTAINER=nope RETRIES=2 RETRY_WAIT=0 run 2> "$out/err"; then echo "FAIL: 실
 n=$(grep -c '백업 실패' "$out/err")
 [ "$n" -eq 3 ] || { echo "FAIL: 시도 횟수 $n (기대 3)"; cat "$out/err"; exit 1; }
 
+[ "$(grep '^COUNT_SQL=' "$here/backup-db.sh")" = "$(grep '^COUNT_SQL=' "$here/restore-check.sh")" ] || { echo "FAIL: 두 스크립트의 행 수 쿼리가 다르다"; exit 1; }
+
 echo "PASS"
