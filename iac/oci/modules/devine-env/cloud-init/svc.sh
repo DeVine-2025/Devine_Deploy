@@ -34,11 +34,6 @@ install -d -m 755 /opt/devine/app/service/logs
 install -d -m 755 -o 100 -g 101 /opt/devine/app/service/logs/api /opt/devine/app/service/logs/realtime
 install -d -m 755 -o 1000 -g 1000 /opt/devine/app/service/logs/ai
 
-# 배포 코드: Deploy 레포 main. 배포 때마다 deploy.sh가 main을 다시 받는다(logs·.env는 git 밖)
-git -C /opt/devine/app init -q
-git -C /opt/devine/app remote add origin https://github.com/DeVine-2025/Devine_Deploy.git
-git -C /opt/devine/app fetch -q origin main
-git -C /opt/devine/app checkout -q -f --detach FETCH_HEAD
 install -m 755 /opt/devine/app/iac/oci/modules/devine-env/scripts/deploy.sh /opt/devine/app/iac/oci/modules/devine-env/scripts/deploy-ssh.sh /opt/devine/bin/
 
 # CI는 deployer로만 접속하고 고정 명령(deploy-ssh.sh)만 실행한다. deployer는 docker 그룹이 아니고 deploy.sh만 sudo로 실행한다

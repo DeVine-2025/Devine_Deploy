@@ -33,3 +33,10 @@ systemctl daemon-reload
 systemctl restart docker
 
 echo "=== db 초기화 끝 ($ENV) ==="
+
+# 매일 03:30 KST DB 덤프를 백업 버킷으로
+install -m 755 /opt/devine/app/iac/oci/modules/devine-env/scripts/backup-db.sh /opt/devine/bin/
+cat > /etc/cron.d/devine-backup <<'CRON'
+PATH=/usr/local/bin:/usr/bin:/bin
+30 18 * * * root /opt/devine/bin/backup-db.sh 2>&1 | logger -t devine-backup
+CRON
