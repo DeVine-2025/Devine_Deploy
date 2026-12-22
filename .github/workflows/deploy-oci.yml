@@ -1,0 +1,95 @@
+name: Deploy to OCI
+
+# BackEnd·AI CD가 커밋 SHA로 고정해 호출한다. Bastion 포트 포워딩 세션을 열고 svc의 deployer 고정 명령으로 deploy.sh를 실행한다
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: 'api | realtime | ai'
+        required: true
+        type: string
+      image-tag:
+        description: '배포할 이미지 태그(qa는 qa-<커밋 SHA>)'
+        required: true
+        type: string
+    secrets:
+      OCI_CLI_USER:
+        required: true
+      OCI_CLI_TENANCY:
+        required: true
+      OCI_CLI_FINGERPRINT:
+        required: true
+      OCI_CLI_KEY_CONTENT:
+        required: true
+      OCI_BASTION_ID:
+        required: true
+      OCI_DEPLOY_SSH_KEY:
+        required: true
+      OCI_DEPLOY_KNOWN_HOSTS:
+        description: 'svc 사설 IP와 호스트 키 한 줄(known_hosts 형식)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+      OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+      OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+      OCI_CLI_REGION: ap-chuncheon-1
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+      BASTION_ID: ${{ secrets.OCI_BASTION_ID }}
+      SERVICE: ${{ inputs.service }}
+      IMAGE_TAG: ${{ inputs.image-tag }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ $SERVICE =~ ^(api|realtime|ai)$ ]] || { echo "::error::service: $SERVICE"; exit 1; }
+          [[ $IMAGE_TAG =~ ^(qa-)?[0-9a-f]{40}$ ]] || { echo "::error::image-tag: $IMAGE_TAG"; exit 1; }
+
+      - name: Install OCI CLI
+        run: pipx install oci-cli==3.99.0
+
+      - name: Prepare keys
+        env:
+          DEPLOY_KEY: ${{ secrets.OCI_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OCI_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          k="$RUNNER_TEMP/ssh"
+          install -d -m 700 "$k"
+          ssh-keygen -q -t ed25519 -N '' -f "$k/session"
+          printf '%s\n' "$DEPLOY_KEY" > "$k/deploy" && chmod 600 "$k/deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$k/known_hosts"
+          echo "TARGET_IP=$(awk 'NR==1 {print $1}' "$k/known_hosts")" >> "$GITHUB_ENV"
+
+      - name: Open Bastion session
+        run: |
+          sid=$(oci bastion session create-port-forwarding --bastion-id "$BASTION_ID" \
+            --ssh-public-key-file "$RUNNER_TEMP/ssh/session.pub" \
+            --target-private-ip "$TARGET_IP" --target-port 22 --session-ttl 1800 \
+            --display-name "gh-$GITHUB_RUN_ID-$SERVICE" \
+            --wait-for-state SUCCEEDED --wait-for-state FAILED \
+            --query 'data.resources[0].identifier' --raw-output)
+          [ -n "$sid" ] && [ "$sid" != null ] || { echo "::error::Bastion 세션을 만들지 못함"; exit 1; }
+          echo "SESSION_ID=$sid" >> "$GITHUB_ENV"
+
+      - name: Deploy
+        run: |
+          k="$RUNNER_TEMP/ssh"
+          proxy="ssh -i $k/session -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$k/bastion_known_hosts -W %h:%p -p 22 $SESSION_ID@host.bastion.$OCI_CLI_REGION.oci.oraclecloud.com"
+          remote() {
+            ssh -i "$k/deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$k/known_hosts" \
+              -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ProxyCommand="$proxy" "deployer@$TARGET_IP" "$@"
+          }
+          # 세션이 ACTIVE가 된 직후에는 접속이 거부될 수 있어 status로 먼저 연결을 확인한다
+          for i in 1 2 3 4 5 6; do remote status && break; [ "$i" = 6 ] && exit 1; sleep 10; done
+          remote deploy "$SERVICE" "$IMAGE_TAG"
+
+      - name: Close Bastion session
+        if: always() && env.SESSION_ID != ''
+        run: oci bastion session delete --session-id "$SESSION_ID" --force || true
