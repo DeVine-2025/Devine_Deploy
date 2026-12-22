@@ -57,10 +57,11 @@ reload() {
   img=$(docker inspect --format '{{.Image}}' "$cid")
   fetch
 
-  # 태그 변수는 배포 때만 정해지므로, 지금 이미지 ID에 태그를 붙여 같은 이미지로 다시 띄운다
+  # 태그·digest는 배포 때만 정해지므로, 지금 이미지 ID에 태그를 붙여 같은 이미지로 다시 띄운다(images.env보다 환경 변수가 우선)
   user=$(sed -n 's/^DOCKER_USERNAME=//p' .env | tr -d "\"'\r")
   docker tag "$img" "$user/devine-$svc:running"
-  DOCKER_IMAGE_TAG=running docker compose up -d --no-deps --force-recreate "$svc"
+  env "${svc^^}_IMAGE=$user/devine-$svc:running" DOCKER_IMAGE_TAG=running \
+    docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --no-deps --force-recreate "$svc"
   [ "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q "$svc")")" = "$img" ] \
     || { echo "다른 이미지로 떴다" >&2; exit 1; }
   for _ in $(seq 100); do
