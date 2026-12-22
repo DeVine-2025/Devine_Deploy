@@ -24,3 +24,6 @@ Thumbs.db
 
 # 인증서
 ssl
+
+# 운영 서비스별 env 파일(devine-env.sh가 Parameter Store에서 만든다)
+service/env/
