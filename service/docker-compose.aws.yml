@@ -1,0 +1,9 @@
+# 운영(AWS) 전용. deploy.sh가 /var/lib/devine/deploy/images.env에 digest로 고정한다. 없으면 기본 compose와 같은 태그
+# 사용: docker compose -f docker-compose.yml -f docker-compose.aws.yml ...
+services:
+  api:
+    image: ${API_IMAGE:-${DOCKER_USERNAME}/devine-api:${DOCKER_IMAGE_TAG:-latest}}
+  realtime:
+    image: ${REALTIME_IMAGE:-${DOCKER_USERNAME}/devine-realtime:${DOCKER_IMAGE_TAG:-latest}}
+  ai:
+    image: ${AI_IMAGE:-${DOCKER_USERNAME}/devine-ai:${DOCKER_IMAGE_TAG:-latest}}
