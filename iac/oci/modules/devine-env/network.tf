@@ -131,6 +131,7 @@ locals {
 }
 
 resource "oci_core_network_security_group_security_rule" "nlb_in" {
+  #checkov:skip=CKV_OCI_21:stateful 규칙이 맞다. stateless로 바꾸면 응답 트래픽용 규칙을 따로 열어야 해 더 넓어진다
   for_each                  = toset([for p in local.web_ports : tostring(p)])
   network_security_group_id = oci_core_network_security_group.nlb.id
   direction                 = "INGRESS"
@@ -155,6 +156,7 @@ resource "oci_core_network_security_group_security_rule" "nlb_out" {
 
 # NLB가 클라이언트 IP를 보존하므로 svc는 인터넷 전체 출발지를 받는다(공인 IP가 없어 NLB 경유로만 닿는다)
 resource "oci_core_network_security_group_security_rule" "svc_web" {
+  #checkov:skip=CKV_OCI_21:stateful 규칙이 맞다. stateless로 바꾸면 응답 트래픽용 규칙을 따로 열어야 해 더 넓어진다
   for_each                  = toset([for p in local.web_ports : tostring(p)])
   network_security_group_id = oci_core_network_security_group.svc.id
   direction                 = "INGRESS"
@@ -171,6 +173,7 @@ resource "oci_core_network_security_group_security_rule" "svc_web" {
 
 # Bastion 세션 끝점이 private 서브넷 안에 생긴다
 resource "oci_core_network_security_group_security_rule" "ssh_from_bastion" {
+  #checkov:skip=CKV_OCI_21:stateful 규칙이 맞다. stateless로 바꾸면 응답 트래픽용 규칙을 따로 열어야 해 더 넓어진다
   for_each = {
     svc = oci_core_network_security_group.svc.id
     db  = oci_core_network_security_group.db.id
@@ -190,6 +193,7 @@ resource "oci_core_network_security_group_security_rule" "ssh_from_bastion" {
 
 # CI Bastion은 svc(deployer)로만 들어간다
 resource "oci_core_network_security_group_security_rule" "ssh_from_ci_bastion" {
+  #checkov:skip=CKV_OCI_21:stateful 규칙이 맞다. stateless로 바꾸면 응답 트래픽용 규칙을 따로 열어야 해 더 넓어진다
   network_security_group_id = oci_core_network_security_group.svc.id
   direction                 = "INGRESS"
   protocol                  = "6"
@@ -204,6 +208,7 @@ resource "oci_core_network_security_group_security_rule" "ssh_from_ci_bastion" {
 }
 
 resource "oci_core_network_security_group_security_rule" "db_from_svc" {
+  #checkov:skip=CKV_OCI_21:stateful 규칙이 맞다. stateless로 바꾸면 응답 트래픽용 규칙을 따로 열어야 해 더 넓어진다
   for_each                  = toset(["5432", "6379"])
   network_security_group_id = oci_core_network_security_group.db.id
   direction                 = "INGRESS"

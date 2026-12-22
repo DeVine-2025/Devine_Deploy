@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # ── 공통: svc·db 모두 (header.sh.tftpl 다음에 이어 붙는다) ──
 export DEBIAN_FRONTEND=noninteractive
 . /etc/devine.conf

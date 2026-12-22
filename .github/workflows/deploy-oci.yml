@@ -81,7 +81,7 @@ jobs:
       - name: Deploy
         run: |
           k="$RUNNER_TEMP/ssh"
-          proxy="ssh -i $k/session -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$k/bastion_known_hosts -W %h:%p -p 22 $SESSION_ID@host.bastion.$OCI_CLI_REGION.oci.oraclecloud.com"
+          proxy="ssh -i $k/session -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$k/bastion_known_hosts -W %h:%p -p 22 -l $SESSION_ID host.bastion.$OCI_CLI_REGION.oci.oraclecloud.com"
           remote() {
             ssh -i "$k/deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$k/known_hosts" \
               -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ProxyCommand="$proxy" "deployer@$TARGET_IP" "$@"

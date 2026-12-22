@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # ── svc: nginx(TLS 종료) + api·realtime·ai ──
 apt-get install -y certbot
 install -d -m 755 /var/www/certbot

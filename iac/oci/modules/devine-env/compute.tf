@@ -57,6 +57,14 @@ resource "oci_core_instance" "server" {
     nsg_ids          = [each.value.nsg]
   }
 
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
+  launch_options {
+    is_pv_encryption_in_transit_enabled = true
+  }
+
   metadata = {
     ssh_authorized_keys = var.ssh_public_key
     user_data           = base64encode(local.user_data[each.key])

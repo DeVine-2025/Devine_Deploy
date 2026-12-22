@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # ── db: Postgres + Valkey. 데이터는 블록 볼륨(/data)에만 둔다 ──
 # 볼륨 연결은 인스턴스 생성 뒤에 붙으므로 부팅 직후엔 아직 없을 수 있다
 root_disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
