@@ -1,0 +1,7 @@
+bucket           = "devine-qa-tfstate"
+namespace        = "<object storage namespace>"
+region           = "ap-chuncheon-1"
+tenancy_ocid     = "ocid1.tenancy.oc1..xxxx"
+user_ocid        = "ocid1.user.oc1..xxxx"
+fingerprint      = "aa:bb:..."
+private_key_path = "~/.oci/xxxx.pem"
