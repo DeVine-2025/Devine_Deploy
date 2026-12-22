@@ -20,6 +20,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "cloudtrail" {
     expiration {
       days = 90
     }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 }
 
@@ -59,6 +62,8 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
 }
 
 resource "aws_cloudtrail" "management" {
+  #checkov:skip=CKV_AWS_35:버킷 기본 암호화(SSE-S3)로 저장 시 암호화된다. 고객 관리 KMS 키는 월 $1이 붙어 운영 비용 상한을 넘긴다
+  #checkov:skip=CKV_AWS_252:로그 파일 전달마다 오는 알림을 받을 곳이 없다. 감시는 CloudWatch 알람이 맡는다
   name                          = local.trail_name
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
   is_multi_region_trail         = true

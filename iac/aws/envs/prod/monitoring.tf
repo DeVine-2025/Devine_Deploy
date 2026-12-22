@@ -1,4 +1,5 @@
 resource "aws_sns_topic" "alerts" {
+  #checkov:skip=CKV_AWS_26:알람·상태 메시지뿐이라 비밀값이 없다. AWS 관리 키(aws/sns)로 암호화하면 CloudWatch 알람이 발행하지 못하고, 고객 관리 키는 월 $1이 붙는다
   name = "devine-prod-alerts"
 }
 
