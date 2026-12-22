@@ -1,0 +1,57 @@
+name: Deploy to AWS (prod)
+
+# 호출 레포(BackEnd·AI)의 Environment prod에서 OIDC로 배포 역할을 받아 SSM 문서 devine-prod-deploy를 실행한다
+# 역할 ARN은 호출 레포의 Environment prod secret(AWS_DEPLOY_ROLE_ARN)이다. 승인이 끝나야 이 job이 secret과 자격증명을 받는다
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: 'api | realtime | ai'
+        required: true
+        type: string
+      image-tag:
+        description: '배포할 이미지 태그(커밋 SHA 40자)'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: prod
+    env:
+      SERVICE: ${{ inputs.service }}
+      IMAGE_TAG: ${{ inputs.image-tag }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ $SERVICE =~ ^(api|realtime|ai)$ ]] || { echo "::error::service: $SERVICE"; exit 1; }
+          [[ $IMAGE_TAG =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image-tag: $IMAGE_TAG"; exit 1; }
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          mask-aws-account-id: true
+
+      - name: Deploy via SSM
+        run: |
+          set -euo pipefail
+          cid=$(aws ssm send-command --document-name devine-prod-deploy \
+            --targets Key=tag:Name,Values=devine-prod-instance \
+            --parameters "service=$SERVICE,tag=$IMAGE_TAG" \
+            --comment "gh-$GITHUB_RUN_ID $SERVICE" --query Command.CommandId --output text)
+          st=""
+          for _ in $(seq 1 240); do
+            st=$(aws ssm list-command-invocations --command-id "$cid" --query 'CommandInvocations[0].Status' --output text)
+            case $st in Success | Failed | TimedOut | Cancelled) break ;; esac
+            sleep 5
+          done
+          aws ssm list-command-invocations --command-id "$cid" --details \
+            --query 'CommandInvocations[0].CommandPlugins[0].Output' --output text | grep -v -E '^ *Container devine-|^\s*$' || true
+          echo "status=$st"
+          [ "$st" = Success ]
