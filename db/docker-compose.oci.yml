@@ -1,0 +1,16 @@
+# OCI 전용. 데이터는 블록 볼륨(/data)에만 둔다. 마운트가 없으면 빈 디렉터리를 만들지 않고 실패한다
+services:
+  postgres:
+    volumes:
+      - type: bind
+        source: /data/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+  valkey:
+    volumes:
+      - type: bind
+        source: /data/valkey
+        target: /data
+        bind:
+          create_host_path: false
