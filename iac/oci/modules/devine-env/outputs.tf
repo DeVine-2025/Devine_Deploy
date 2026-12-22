@@ -11,3 +11,4 @@ output "namespace" { value = data.oci_objectstorage_namespace.ns.namespace }
 output "ci_bastion_id" { value = oci_bastion_bastion.ci.id }
 output "ci_user_id" { value = oci_identity_user.ci.id }
 output "ci_api_key_fingerprint" { value = oci_identity_api_key.ci.fingerprint }
+output "alert_topic_id" { value = oci_ons_notification_topic.alerts.id }

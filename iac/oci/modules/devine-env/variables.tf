@@ -83,3 +83,20 @@ variable "backup_retention_days" {
   type    = number
   default = 8
 }
+
+variable "alert_email" {
+  type        = string
+  default     = ""
+  description = "알림 주제 구독·예산 알림을 받을 메일. 비우면 구독 없이 주제·알람만 만든다"
+}
+
+variable "budget_amount" {
+  type    = number
+  default = 1
+}
+
+variable "developer_group" {
+  type        = string
+  default     = ""
+  description = "사람용 Bastion 세션을 만들 수 있는 그룹. 비우면 정책을 만들지 않는다"
+}

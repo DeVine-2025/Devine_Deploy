@@ -42,6 +42,8 @@ module "env" {
   deploy_ssh_public_key = var.deploy_ssh_public_key
   ci_api_public_key     = var.ci_api_public_key
   create_instances      = var.create_instances
+  alert_email           = var.alert_email
+  developer_group       = "devine-developers"
 }
 
 output "env" { value = module.env }
