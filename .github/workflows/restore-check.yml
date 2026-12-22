@@ -1,0 +1,63 @@
+name: 운영 DB 복원 검증
+
+# 임시 인스턴스(시작 템플릿 devine-prod-restore-check)가 최신 덤프를 복원·대조하고 결과를 S3에 남긴다. 운영 데이터는 AWS 밖으로 나오지 않는다
+on:
+  schedule:
+    - cron: "30 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: restore-check
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      BUCKET: devine-prod-db-backup
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_RESTORE_CHECK_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: 검증 인스턴스 실행
+        run: |
+          set -euo pipefail
+          iid=$(aws ec2 run-instances --launch-template LaunchTemplateName=devine-prod-restore-check \
+            --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=devine-prod-restore-check},{Key=Purpose,Value=restore-check},{Key=RunId,Value=${GITHUB_RUN_ID}}]" \
+            --query 'Instances[0].InstanceId' --output text)
+          echo "::add-mask::$iid"
+          echo "$iid" > iid
+
+      - name: 결과 대기(최대 40분)
+        run: |
+          set -euo pipefail
+          for _ in $(seq 80); do
+            for s in ok fail; do
+              if aws s3 cp --only-show-errors "s3://$BUCKET/restore-check/$s/$GITHUB_RUN_ID.json" result.json 2> /dev/null; then
+                jq -r '"status=\(.status) reason=\(.reason) tables=\(.tables) mismatches=\(.mismatches) seconds=\(.seconds)"' result.json
+                [ "$s" = ok ]
+                exit
+              fi
+            done
+            sleep 30
+          done
+          echo "결과 없음(시간 초과)"
+          exit 1
+
+      - name: 실패 알림
+        if: failure()
+        env:
+          TOPIC_ARN: ${{ secrets.AWS_ALERT_TOPIC_ARN }}
+        run: |
+          reason=$(jq -r '.reason // "결과 없음"' result.json 2> /dev/null || echo "결과 없음")
+          aws sns publish --topic-arn "$TOPIC_ARN" --subject "[devine-prod] DB 복원 검증 실패" \
+            --message "단계: $reason. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
+
+      - name: 인스턴스 정리
+        if: always()
+        run: '[ ! -s iid ] || aws ec2 terminate-instances --instance-ids "$(cat iid)" > /dev/null || true'

@@ -127,7 +127,7 @@ resource "aws_iam_role_policy" "backup_check" {
         Effect    = "Allow"
         Action    = "s3:ListBucket"
         Resource  = aws_s3_bucket.db_backup.arn
-        Condition = { StringLike = { "s3:prefix" = ["db/*"] } }
+        Condition = { StringLike = { "s3:prefix" = ["db/*", "restore-check/ok/*"] } }
       },
       {
         Effect   = "Allow"

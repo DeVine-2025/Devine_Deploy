@@ -42,3 +42,21 @@ jobs:
               --message "최신 덤프: ${latest:-없음} (${age_h}시간 전). DB 서버 journalctl -t devine-backup 확인. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
             exit 1
           fi
+
+      - name: 최근 8일 안에 복원 검증 성공이 있는지
+        env:
+          TOPIC_ARN: ${{ secrets.AWS_ALERT_TOPIC_ARN }}
+        run: |
+          set -euo pipefail
+          latest=$(aws s3api list-objects-v2 --bucket devine-prod-db-backup --prefix restore-check/ok/ \
+            --query "Contents[].LastModified" --output text | tr '\t' '\n' | sort | tail -1)
+          age_h=-1
+          if [ -n "$latest" ] && [ "$latest" != "None" ]; then
+            age_h=$(( ($(date -u +%s) - $(date -u -d "$latest" +%s)) / 3600 ))
+          fi
+          echo "latest_restore_ok=${latest:-none} age_hours=$age_h"
+          if [ "$age_h" -lt 0 ] || [ "$age_h" -ge 192 ]; then
+            aws sns publish --topic-arn "$TOPIC_ARN" --subject "[devine-prod] DB 복원 검증 성공 기록 없음" \
+              --message "최근 복원 검증 성공: ${latest:-없음}. restore-check 워크플로 확인. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
+            exit 1
+          fi
