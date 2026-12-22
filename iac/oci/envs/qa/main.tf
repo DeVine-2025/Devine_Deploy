@@ -32,14 +32,16 @@ resource "oci_identity_compartment" "env" {
 module "env" {
   source = "../../modules/devine-env"
 
-  env                 = "qa"
-  tenancy_ocid        = var.tenancy_ocid
-  compartment_id      = oci_identity_compartment.env.id
-  region              = var.region
-  availability_domain = var.availability_domain
-  domain              = "dev.devine.kr"
-  ssh_public_key      = var.ssh_public_key
-  create_instances    = var.create_instances
+  env                   = "qa"
+  tenancy_ocid          = var.tenancy_ocid
+  compartment_id        = oci_identity_compartment.env.id
+  region                = var.region
+  availability_domain   = var.availability_domain
+  domain                = "dev.devine.kr"
+  ssh_public_key        = var.ssh_public_key
+  deploy_ssh_public_key = var.deploy_ssh_public_key
+  ci_api_public_key     = var.ci_api_public_key
+  create_instances      = var.create_instances
 }
 
 output "env" { value = module.env }

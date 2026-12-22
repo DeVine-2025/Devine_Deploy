@@ -1,4 +1,4 @@
-# 사람용. CI용 Bastion은 배포 파이프라인을 옮길 때 추가한다
+# 사람용. CI용은 ci.tf
 resource "oci_bastion_bastion" "ops" {
   compartment_id               = var.compartment_id
   bastion_type                 = "STANDARD"

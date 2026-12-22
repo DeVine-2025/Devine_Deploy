@@ -3,4 +3,10 @@ user_ocid        = "ocid1.user.oc1..xxxx"
 fingerprint      = "aa:bb:..."
 private_key_path = "~/.oci/xxxx.pem"
 ssh_public_key   = "ssh-ed25519 AAAA... name"
+deploy_ssh_public_key = "ssh-ed25519 AAAA... ci-deploy-qa"
+ci_api_public_key     = <<-PEM
+  -----BEGIN PUBLIC KEY-----
+  ...
+  -----END PUBLIC KEY-----
+  PEM
 create_instances = false

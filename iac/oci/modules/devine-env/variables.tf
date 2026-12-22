@@ -64,6 +64,16 @@ variable "swap_size_gb" {
 
 variable "ssh_public_key" { type = string }
 
+variable "deploy_ssh_public_key" {
+  type        = string
+  description = "CI가 svc deployer로 접속할 때 쓰는 공개키(고정 명령으로 등록)"
+}
+
+variable "ci_api_public_key" {
+  type        = string
+  description = "CI OCI 사용자 API 키(PEM 공개키)"
+}
+
 variable "bastion_client_cidrs" {
   type    = list(string)
   default = ["0.0.0.0/0"]

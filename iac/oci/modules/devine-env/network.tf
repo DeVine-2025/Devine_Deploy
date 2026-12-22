@@ -188,6 +188,21 @@ resource "oci_core_network_security_group_security_rule" "ssh_from_bastion" {
   }
 }
 
+# CI Bastion은 svc(deployer)로만 들어간다
+resource "oci_core_network_security_group_security_rule" "ssh_from_ci_bastion" {
+  network_security_group_id = oci_core_network_security_group.svc.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source                    = "${oci_bastion_bastion.ci.private_endpoint_ip_address}/32"
+  source_type               = "CIDR_BLOCK"
+  tcp_options {
+    destination_port_range {
+      min = 22
+      max = 22
+    }
+  }
+}
+
 resource "oci_core_network_security_group_security_rule" "db_from_svc" {
   for_each                  = toset(["5432", "6379"])
   network_security_group_id = oci_core_network_security_group.db.id
