@@ -33,7 +33,10 @@ grep -q -E 'POSTGRES|SK_|SECRET' /app/.env && fail ".env에는 compose 값만"
 [ "$(stat -c %a /app/env)" = 700 ] || fail "디렉터리 700"
 before=$(cat /app/env/api.env /app/.env | md5sum)
 
+leftover() { find /tmp -mindepth 1 -maxdepth 1 -type d -name 'tmp.*' | wc -l; }
+base=$(leftover)
 if FAIL_PATH=/devine/prod/realtime bash /s/devine-env.sh fetch 2> /dev/null; then fail "조회 실패면 실패해야 한다"; fi
+[ "$(leftover)" = "$base" ] || fail "조회 실패 시 비밀값 임시 디렉터리가 남는다"
 [ "$(cat /app/env/api.env /app/.env | md5sum)" = "$before" ] || fail "조회 실패 시 기존 파일 유지"
 
 echo '[{"Name":"/devine/prod/ai/X","Value":"a\nb"}]' > /fx/ai.json
