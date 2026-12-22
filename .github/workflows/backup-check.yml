@@ -1,0 +1,44 @@
+name: 운영 DB 백업 확인
+
+# DB 서버는 S3 말고는 밖으로 못 나가 스스로 실패를 알릴 수 없어, 버킷의 최신 덤프 시각을 밖에서 본다
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      max_age_hours:
+        description: 알림 기준 시간(0이면 알림 경로 시험)
+        default: "26"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_BACKUP_CHECK_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: 최신 덤프가 26시간 안에 있는지
+        env:
+          TOPIC_ARN: ${{ secrets.AWS_ALERT_TOPIC_ARN }}
+          MAX_AGE_HOURS: ${{ inputs.max_age_hours || '26' }}
+        run: |
+          set -euo pipefail
+          latest=$(aws s3api list-objects-v2 --bucket devine-prod-db-backup --prefix db/ \
+            --query "Contents[?ends_with(Key, '.dump')].LastModified" --output text | tr '\t' '\n' | sort | tail -1)
+          age_h=-1
+          if [ -n "$latest" ] && [ "$latest" != "None" ]; then
+            age_h=$(( ($(date -u +%s) - $(date -u -d "$latest" +%s)) / 3600 ))
+          fi
+          echo "latest=${latest:-none} age_hours=$age_h"
+          if [ "$age_h" -lt 0 ] || [ "$age_h" -ge "$MAX_AGE_HOURS" ]; then
+            aws sns publish --topic-arn "$TOPIC_ARN" --subject "[devine-prod] DB 백업 없음" \
+              --message "최신 덤프: ${latest:-없음} (${age_h}시간 전). DB 서버 journalctl -t devine-backup 확인. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
+            exit 1
+          fi
