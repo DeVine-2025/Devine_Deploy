@@ -28,7 +28,8 @@ params() {
 
 fetch() {
   tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' RETURN
+  # 오류로 끝나면 RETURN이 돌지 않아 EXIT도 건다(비밀값이 든 디렉터리)
+  trap 'rm -rf "$tmp"' RETURN EXIT
   params compose > "$tmp/.env"
   params common > "$tmp/common"
   for s in api realtime ai; do params "$s" > "$tmp/$s"; done
@@ -49,8 +50,8 @@ reload() {
   local svc=$1 cid img user
   case "$svc" in api | realtime | ai) ;; *) echo "서비스: api | realtime | ai" >&2; exit 2 ;; esac
   cd "$APP"
-  exec 9> /run/lock/devine-deploy.lock
-  flock -w 900 9 || { echo "다른 배포가 진행 중" >&2; exit 1; }
+  exec 9> /var/lib/devine/deploy/deploy.lock
+  flock -w 300 9 || { echo "다른 배포가 진행 중" >&2; exit 1; }
 
   cid=$(docker compose ps -q "$svc")
   [ -n "$cid" ] || { echo "$svc 컨테이너가 없다" >&2; exit 1; }

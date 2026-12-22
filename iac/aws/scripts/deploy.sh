@@ -25,8 +25,9 @@ svc=$2 tag=$3
 [[ $svc =~ ^(api|realtime|ai)$ ]] || { echo "알 수 없는 서비스: $svc" >&2; exit 2; }
 [[ $tag =~ ^[0-9a-f]{40}$ ]] || { echo "운영 태그는 커밋 SHA 40자: $tag" >&2; exit 2; }
 
-exec 9> /run/lock/devine-deploy.lock
-flock -w 900 9 || { echo "다른 배포가 900초 넘게 진행 중" >&2; exit 1; }
+# ubuntu 전용 디렉터리에 두어 root·ubuntu가 번갈아 만들어 권한이 엇갈리지 않게 한다. 대기 300초는 SSM 제한(1200초) 안에 롤백까지 끝내기 위함
+exec 9> "$STATE/deploy.lock"
+flock -w 300 9 || { echo "다른 배포가 300초 넘게 진행 중" >&2; exit 1; }
 echo "== $(date -Is) $svc $tag"
 
 git -C "$APP" fetch -q origin main
@@ -62,7 +63,7 @@ healthy() {
 }
 
 # nginx upstream은 시작할 때 컨테이너 IP를 한 번만 찾으므로 교체 뒤 다시 읽힌다
-reload_nginx() { [ "$svc" = ai ] || docker exec devine-nginx nginx -s reload; }
+reload_nginx() { [ "$svc" = ai ] || docker exec devine-nginx nginx -s reload || echo "경고: nginx reload 실패. 수동으로 docker exec devine-nginx nginx -s reload" >&2; }
 
 record() { echo "$(date -Is) $svc $tag $ref deploy=$(git -C "$APP" rev-parse --short HEAD) $1" >> "$STATE/history.log"; }
 
