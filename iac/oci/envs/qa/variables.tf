@@ -17,3 +17,7 @@ variable "create_instances" {
   type    = bool
   default = false
 }
+variable "alert_email" {
+  type    = string
+  default = ""
+}

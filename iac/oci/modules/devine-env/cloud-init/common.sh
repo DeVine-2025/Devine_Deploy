@@ -68,3 +68,15 @@ install -m 600 -o root -g root "$tmp" "$dest"
 echo "fetched $name -> $dest"
 SH
 chmod 755 /opt/devine/bin/fetch-env.sh
+
+# 배포 코드: Deploy 레포 main. svc는 배포 때마다 deploy.sh가 main을 다시 받는다(logs·.env는 git 밖)
+git -C /opt/devine/app init -q
+git -C /opt/devine/app remote add origin https://github.com/DeVine-2025/Devine_Deploy.git
+git -C /opt/devine/app fetch -q origin main
+git -C /opt/devine/app checkout -q -f --detach FETCH_HEAD
+
+install -m 755 /opt/devine/app/iac/oci/modules/devine-env/scripts/report-disk.sh /opt/devine/bin/
+cat > /etc/cron.d/devine-metrics <<'CRON'
+PATH=/usr/local/bin:/usr/bin:/bin
+*/5 * * * * root /opt/devine/bin/report-disk.sh 2>&1 | logger -t devine-metrics
+CRON

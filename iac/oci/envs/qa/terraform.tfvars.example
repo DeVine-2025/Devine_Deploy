@@ -9,4 +9,5 @@ ci_api_public_key     = <<-PEM
   ...
   -----END PUBLIC KEY-----
   PEM
+alert_email      = "you@example.com"
 create_instances = false

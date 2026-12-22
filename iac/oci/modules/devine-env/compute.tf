@@ -16,13 +16,14 @@ locals {
   user_data = {
     for role in ["svc", "db"] : role => join("\n", [
       templatefile("${path.module}/cloud-init/header.sh.tftpl", {
-        env        = var.env
-        role       = role
-        domain     = var.domain
-        vault_id   = oci_kms_vault.main.id
-        swap_gb    = var.swap_size_gb
-        db_ip      = var.db_private_ip
-        deploy_key = var.deploy_ssh_public_key
+        env            = var.env
+        role           = role
+        domain         = var.domain
+        vault_id       = oci_kms_vault.main.id
+        swap_gb        = var.swap_size_gb
+        db_ip          = var.db_private_ip
+        deploy_key     = var.deploy_ssh_public_key
+        alert_topic_id = oci_ons_notification_topic.alerts.id
       }),
       file("${path.module}/cloud-init/common.sh"),
       file("${path.module}/cloud-init/${role}.sh"),
