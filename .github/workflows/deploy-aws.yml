@@ -51,9 +51,15 @@ jobs:
             --targets Key=tag:Name,Values=devine-prod-instance \
             --parameters "service=$SERVICE,tag=$IMAGE_TAG" \
             --comment "gh-$GITHUB_RUN_ID $SERVICE" --query Command.CommandId --output text)
-          st=""
+          st="" fails=0
           for _ in $(seq 1 240); do
-            st=$(aws ssm list-command-invocations --command-id "$cid" --query 'CommandInvocations[0].Status' --output text || echo retry)
+            # 일시적 조회 실패는 넘기고, 권한·설정 오류처럼 계속 실패하면 20분을 기다리지 않고 끝낸다
+            if st=$(aws ssm list-command-invocations --command-id "$cid" --query 'CommandInvocations[0].Status' --output text); then
+              fails=0
+            else
+              fails=$((fails + 1))
+              [ "$fails" -lt 5 ] || { echo "::error::SSM 상태 조회가 5번 연속 실패했다. 배포 역할 권한을 확인할 것. 서버 쪽 명령 $cid 는 계속 실행 중일 수 있다"; exit 1; }
+            fi
             case $st in Success | Failed | TimedOut | Cancelled) break ;; esac
             sleep 5
           done
