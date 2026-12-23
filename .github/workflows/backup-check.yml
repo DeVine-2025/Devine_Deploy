@@ -3,7 +3,8 @@ name: 운영 DB 백업 확인
 # DB 서버는 S3 말고는 밖으로 못 나가 스스로 실패를 알릴 수 없어, 버킷의 최신 덤프 시각을 밖에서 본다
 on:
   schedule:
-    - cron: "0 1 * * *"
+    # 정각 일정은 GitHub 부하로 늦거나 빠질 수 있어 피한다(12/23 01:00 UTC 실행 누락)
+    - cron: "17 1 * * *"
   workflow_dispatch:
     inputs:
       max_age_hours:

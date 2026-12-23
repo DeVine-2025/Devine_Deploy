@@ -67,7 +67,11 @@ reload() {
     || { echo "다른 이미지로 떴다" >&2; exit 1; }
   for _ in $(seq 100); do
     case "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")")" in
-      healthy) echo "$svc reloaded"; return 0 ;;
+      healthy)
+        # deploy.sh와 같은 이유: nginx upstream은 시작할 때 IP를 한 번만 찾는다
+        [ "$svc" = ai ] || docker exec devine-nginx nginx -s reload \
+          || echo "경고: nginx reload 실패. 수동으로 docker exec devine-nginx nginx -s reload" >&2
+        echo "$svc reloaded"; return 0 ;;
       unhealthy) break ;;
     esac
     sleep 3
