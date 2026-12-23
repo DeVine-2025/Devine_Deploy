@@ -9,9 +9,11 @@ IMAGES=$STATE/images.env
 touch "$IMAGES"
 
 dc() {
+  local files=(-f "$APP/service/docker-compose.yml" -f "$APP/service/docker-compose.aws.yml")
+  # 로그 전송 비상 끄기: no-awslogs 파일이 있으면 기본 json-file로 띄운다
+  [ -e "$STATE/no-awslogs" ] || [ ! -f "$APP/service/docker-compose.awslogs.yml" ] || files+=(-f "$APP/service/docker-compose.awslogs.yml")
   docker compose --project-directory "$APP/service" \
-    --env-file "$APP/service/.env" --env-file "$IMAGES" \
-    -f "$APP/service/docker-compose.yml" -f "$APP/service/docker-compose.aws.yml" "$@"
+    --env-file "$APP/service/.env" --env-file "$IMAGES" "${files[@]}" "$@"
 }
 
 if [ "${1:-}" = status ]; then

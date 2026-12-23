@@ -1,9 +1,21 @@
 # 운영(AWS) 전용. deploy.sh가 /var/lib/devine/deploy/images.env에 digest로 고정한다. 없으면 기본 compose와 같은 태그
 # 사용: docker compose -f docker-compose.yml -f docker-compose.aws.yml ...
+# 로그 파일은 배포 체크아웃 밖 /var/log/devine/<service>(install-svc.sh가 만든다). nginx는 로그 파일을 두지 않고 표준 출력으로 낸다(이미지 기본 심볼릭 링크)
 services:
+  nginx:
+    volumes: !override
+      - ${NGINX_CONF_DIR:-./nginx/conf.d}:/etc/nginx/conf.d
+      - ./nginx/templates:/etc/nginx/templates
+      - ./nginx/ssl:/etc/nginx/ssl
   api:
     image: ${API_IMAGE:-${DOCKER_USERNAME}/devine-api:${DOCKER_IMAGE_TAG:-latest}}
+    volumes: !override
+      - /var/log/devine/api:/app/logs
   realtime:
     image: ${REALTIME_IMAGE:-${DOCKER_USERNAME}/devine-realtime:${DOCKER_IMAGE_TAG:-latest}}
+    volumes: !override
+      - /var/log/devine/realtime:/app/logs
   ai:
     image: ${AI_IMAGE:-${DOCKER_USERNAME}/devine-ai:${DOCKER_IMAGE_TAG:-latest}}
+    volumes: !override
+      - /var/log/devine/ai:/app/logs
