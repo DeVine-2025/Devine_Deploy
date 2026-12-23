@@ -6,9 +6,12 @@ APP=${APP:-/home/ubuntu/Devine_Deploy}
 S="$APP/iac/aws/scripts"
 install -m 755 "$S/devine-env.sh" /usr/local/bin/devine-env.sh
 install -m 755 "$S/deploy.sh" /usr/local/bin/devine-deploy.sh
+install -m 755 "$S/devine-metrics.sh" /usr/local/bin/devine-metrics.sh
 install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
 install -m 755 "$S/devine-cert-to-ssm.sh" /etc/letsencrypt/renewal-hooks/deploy/devine-cert-to-ssm.sh
 install -d -m 700 -o ubuntu -g ubuntu /var/lib/devine/deploy
+install -d -m 700 -o ubuntu -g ubuntu /var/lib/devine/metrics
+install -m 644 "$S/devine-metrics.cron" /etc/cron.d/devine-metrics
 # 컨테이너 사용자만 쓴다(api·realtime 100:101, ai 1000:1000. 이미지의 사용자와 같아야 한다)
 install -d -m 755 /var/log/devine
 install -d -m 750 -o 100 -g 101 /var/log/devine/api /var/log/devine/realtime
