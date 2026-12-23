@@ -1,0 +1,3 @@
+# /etc/cron.d/devine-metrics: 5분마다 서버 지표 전송(devine-metrics.sh). 실패는 syslog(journalctl -t devine-metrics)
+SHELL=/bin/bash
+*/5 * * * * ubuntu /usr/local/bin/devine-metrics.sh 2>&1 | logger -t devine-metrics

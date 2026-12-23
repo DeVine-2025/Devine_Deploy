@@ -10,6 +10,9 @@ on:
       max_age_hours:
         description: 알림 기준 시간(0이면 알림 경로 시험)
         default: "26"
+      cert_min_days:
+        description: 인증서 남은 일수 알림 기준(400이면 알림 경로 시험)
+        default: "14"
 
 permissions:
   id-token: write
@@ -60,5 +63,24 @@ jobs:
           if [ "$age_h" -lt 0 ] || [ "$age_h" -ge 192 ]; then
             aws sns publish --topic-arn "$TOPIC_ARN" --subject "[devine-prod] DB 복원 검증 성공 기록 없음" \
               --message "최근 복원 검증 성공: ${latest:-없음}. restore-check 워크플로 확인. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
+            exit 1
+          fi
+
+      # 앞 단계가 실패해도 따로 확인한다. certbot 자동 갱신(만료 30일 전부터)이 멈추면 14일 남았을 때 알린다
+      - name: api.devine.kr 인증서가 14일보다 많이 남았는지
+        if: ${{ !cancelled() }}
+        env:
+          TOPIC_ARN: ${{ secrets.AWS_ALERT_TOPIC_ARN }}
+          MIN_DAYS: ${{ inputs.cert_min_days || '14' }}
+        run: |
+          set -euo pipefail
+          end=$(echo | timeout 15 openssl s_client -connect api.devine.kr:443 -servername api.devine.kr 2> /dev/null \
+            | openssl x509 -noout -enddate 2> /dev/null | cut -d= -f2 || true)
+          left=-1
+          [ -z "$end" ] || left=$(( ($(date -u -d "$end" +%s) - $(date -u +%s)) / 86400 ))
+          echo "not_after=${end:-unknown} days_left=$left"
+          if [ "$left" -lt "$MIN_DAYS" ]; then
+            aws sns publish --topic-arn "$TOPIC_ARN" --subject "[devine-prod] api.devine.kr 인증서 만료 임박" \
+              --message "만료: ${end:-확인 실패} (${left}일 남음). 서버 certbot 갱신(journalctl -u certbot) 확인. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
             exit 1
           fi
