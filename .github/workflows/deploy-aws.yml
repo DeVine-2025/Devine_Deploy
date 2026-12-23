@@ -32,6 +32,12 @@ jobs:
           [[ $SERVICE =~ ^(api|realtime|ai)$ ]] || { echo "::error::service: $SERVICE"; exit 1; }
           [[ $IMAGE_TAG =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image-tag: $IMAGE_TAG"; exit 1; }
 
+      - name: Check role secret
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          [ -n "$ROLE" ] || { echo "::error::AWS_DEPLOY_ROLE_ARN이 비었다. 호출 job에 secrets: inherit가 있는지, 호출 레포 Environment prod에 secret이 있는지 확인"; exit 1; }
+
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
@@ -47,7 +53,7 @@ jobs:
             --comment "gh-$GITHUB_RUN_ID $SERVICE" --query Command.CommandId --output text)
           st=""
           for _ in $(seq 1 240); do
-            st=$(aws ssm list-command-invocations --command-id "$cid" --query 'CommandInvocations[0].Status' --output text)
+            st=$(aws ssm list-command-invocations --command-id "$cid" --query 'CommandInvocations[0].Status' --output text || echo retry)
             case $st in Success | Failed | TimedOut | Cancelled) break ;; esac
             sleep 5
           done
