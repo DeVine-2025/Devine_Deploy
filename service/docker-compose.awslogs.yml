@@ -1,0 +1,24 @@
+# 운영(AWS) 컨테이너 표준 출력을 CloudWatch Logs로 보낸다. deploy.sh·devine-env.sh가 /var/lib/devine/deploy/no-awslogs 가 없을 때만 붙인다(비상 시 그 파일을 만들면 기본 json-file로 돌아간다)
+# mode non-blocking 필수: 기본(blocking)은 CloudWatch에 닿지 못하면 컨테이너가 시작하지 않는다
+x-awslogs-options: &awslogs-options
+  awslogs-region: ap-northeast-2
+  mode: non-blocking
+  max-buffer-size: 1m
+
+services:
+  nginx:
+    logging:
+      driver: awslogs
+      options: { <<: *awslogs-options, awslogs-group: /devine/prod/nginx }
+  api:
+    logging:
+      driver: awslogs
+      options: { <<: *awslogs-options, awslogs-group: /devine/prod/api }
+  realtime:
+    logging:
+      driver: awslogs
+      options: { <<: *awslogs-options, awslogs-group: /devine/prod/realtime }
+  ai:
+    logging:
+      driver: awslogs
+      options: { <<: *awslogs-options, awslogs-group: /devine/prod/ai }
