@@ -73,6 +73,10 @@ resource "aws_route_table_association" "prod" {
   for_each       = local.subnets
   subnet_id      = aws_subnet.prod[each.key].id
   route_table_id = each.value.public ? aws_route_table.public.id : aws_route_table.private.id
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # 보안 그룹 이름은 CloudFormation이 붙인 것이고 바꾸면 그룹이 새로 만들어지므로 name을 적지 않는다

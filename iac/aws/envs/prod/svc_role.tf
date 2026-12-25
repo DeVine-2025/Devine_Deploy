@@ -20,6 +20,10 @@ resource "aws_iam_role" "svc" {
 resource "aws_iam_instance_profile" "svc" {
   name = "devine-s3-role"
   role = aws_iam_role.svc.name
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_iam_policy" "svc_images" {
