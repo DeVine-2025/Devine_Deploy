@@ -31,6 +31,10 @@ for s in ("nginx", "api", "realtime", "ai"):
     assert "/var/log/nginx" not in targets, (s, targets)
     if s != "nginx":
         assert targets.get("/app/logs") == f"/var/log/devine/{s}", (s, targets)
+for s in ("api", "realtime"):
+    e = c[s]["environment"]
+    assert e.get("JAVA_TOOL_OPTIONS") == "-XX:+UseSerialGC -Xmx230m" and e.get("TZ") == "Asia/Seoul", (s, e)
+assert "JAVA_TOOL_OPTIONS" not in c["ai"]["environment"], c["ai"]["environment"]
 print("compose 병합: 4개 서비스 awslogs(non-blocking)만, nginx 로그 파일 없음, 앱 로그 /var/log/devine")
 PY
 

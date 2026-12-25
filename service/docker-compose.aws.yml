@@ -1,6 +1,10 @@
 # 운영(AWS) 전용. deploy.sh가 /var/lib/devine/deploy/images.env에 digest로 고정한다. 없으면 기본 compose와 같은 태그
 # 사용: docker compose -f docker-compose.yml -f docker-compose.aws.yml ...
 # 로그 파일은 배포 체크아웃 밖 /var/log/devine/<service>(install-svc.sh가 만든다). nginx는 로그 파일을 두지 않고 표준 출력으로 낸다(이미지 기본 심볼릭 링크)
+# JVM은 메모리가 약 1.8GB를 넘으면 G1과 2배 힙으로 기본값을 바꾼다. 서버를 2GB로 키워도 지금(913MB)과 같은 값이 되도록 고정한다
+x-jvm: &jvm
+  JAVA_TOOL_OPTIONS: -XX:+UseSerialGC -Xmx230m
+
 services:
   nginx:
     volumes: !override
@@ -9,10 +13,12 @@ services:
       - ./nginx/ssl:/etc/nginx/ssl
   api:
     image: ${API_IMAGE:-${DOCKER_USERNAME}/devine-api:${DOCKER_IMAGE_TAG:-latest}}
+    environment: *jvm
     volumes: !override
       - /var/log/devine/api:/app/logs
   realtime:
     image: ${REALTIME_IMAGE:-${DOCKER_USERNAME}/devine-realtime:${DOCKER_IMAGE_TAG:-latest}}
+    environment: *jvm
     volumes: !override
       - /var/log/devine/realtime:/app/logs
   ai:
