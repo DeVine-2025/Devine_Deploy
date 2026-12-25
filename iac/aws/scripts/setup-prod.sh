@@ -64,9 +64,9 @@ fetch_cert() {
   trap 'rm -rf "$tmp"' RETURN EXIT
   for f in cert chain privkey; do
     aws ssm get-parameter --region "$REGION" --name "/devine/prod/tls/$DOMAIN/$f" --with-decryption \
-      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem" || die "Parameter Store에서 인증서($f)를 받지 못했다. 없으면 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
+      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem" || die "Parameter Store에서 인증서($f)를 받지 못했다. 없으면 옛 서버를 멈추고 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
   done
-  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다. 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
+  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다. 옛 서버를 멈추고 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
   [ "$(openssl x509 -in "$tmp/cert.pem" -noout -pubkey)" = "$(openssl pkey -in "$tmp/privkey.pem" -pubout)" ] \
     || die "Parameter Store의 인증서와 개인키가 짝이 아니다"
   cat "$tmp/cert.pem" "$tmp/chain.pem" > "$tmp/fullchain.pem"
@@ -76,6 +76,7 @@ fetch_cert() {
 }
 
 issue_cert() {
+  [ -x "$HOOKS/devine-cert-to-ssm.sh" ] || die "먼저 인자 없이 setup-prod.sh를 실행해 준비한다"
   # standalone이 80 포트를 쓰므로 nginx를 잠시 멈춘다. 이 훅은 갱신 설정에도 저장된다
   certbot certonly --standalone --non-interactive --agree-tos -m admin@devine.kr -d "$DOMAIN" \
     --pre-hook "docker stop devine-nginx || true" --post-hook "docker start devine-nginx || true"
@@ -104,8 +105,8 @@ install_base
 as_ubuntu git -C "$APP" fetch -q origin main
 as_ubuntu git -C "$APP" checkout -q -f --detach FETCH_HEAD
 "$APP/iac/aws/scripts/install-svc.sh"
-# 준비만 할 때 두 서버가 같은 이름(Host=svc)으로 지표를 보내면 운영 지표와 섞인다
-[ $# -eq 3 ] || rm -f /etc/cron.d/devine-metrics
+# 두 서버가 같은 이름(Host=svc)으로 지표를 보내면 섞이므로 앱까지 정상일 때만 끝에서 다시 넣는다
+rm -f /etc/cron.d/devine-metrics
 as_ubuntu /usr/local/bin/devine-env.sh fetch
 fetch_cert
 
@@ -115,7 +116,7 @@ if [ $# -eq 0 ]; then
 fi
 
 # 실패한 서버에 앱이 남으면 옛 서버를 다시 켰을 때 스케줄러가 겹치고, 재실행도 막힌다
-stop_all() { docker ps -q --filter name=^devine- | xargs -r docker stop > /dev/null; rm -f /etc/cron.d/devine-metrics; }
+stop_all() { docker ps -q --filter name=^devine- | xargs -r docker stop > /dev/null; }
 trap 'stop_all; echo "실패해서 앱을 모두 멈췄다" >&2' EXIT
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy api "$1"
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy realtime "$2"
@@ -124,4 +125,5 @@ as_ubuntu /usr/local/bin/devine-deploy.sh nginx
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN/actuator/health" \
   || die "앱은 떴지만 nginx를 거친 https 확인에 실패했다"
 trap - EXIT
-echo "복구 완료(이 서버 안에서 https 정상). 남은 일: ① 고정 IP를 이 서버로 옮긴다 ② 옛 서버의 Name 태그를 바꾸고 이 서버를 devine-prod-instance로 한다(둘이면 배포가 두 서버로 나간다) ③ setup-prod.sh cert ④ iac/aws/envs/prod에서 terraform apply(알람이 새 서버를 보게)"
+install -m 644 "$APP/iac/aws/scripts/devine-metrics.cron" /etc/cron.d/devine-metrics
+echo "복구 완료(이 서버 안에서 https 정상). 남은 일: ① 고정 IP를 이 서버로 옮긴다 ② 옛 서버의 Name 태그를 바꾸고 이 서버를 devine-prod-instance로 한다(둘이면 배포가 두 서버로 나간다) ③ setup-prod.sh cert ④ iac/aws/envs/prod에서 terraform apply(알람이 새 서버를 보게). 앱보다 먼저 cert를 했으면 ①③은 끝난 것이다"

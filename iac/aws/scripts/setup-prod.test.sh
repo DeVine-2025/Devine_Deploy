@@ -81,6 +81,8 @@ serial() { openssl x509 -in "$1" -noout -serial; }
 bash $S abc def ghi 2> /dev/null && fail "SHA가 아닌 값은 거부"
 sudo -u ubuntu bash $S 2> /dev/null && fail "root가 아니면 거부"
 
+bash $S cert > /tmp/o0 2>&1 && fail "준비하지 않은 서버에서 cert가 실행됐다"
+grep -q "준비한다" /tmp/o0 || fail "준비 확인이 아닌 이유로 멈췄다"
 cp /ca/new.key /params/privkey.pem
 bash $S > /tmp/o0 2>&1 && fail "인증서와 키가 짝이 아니면 실패해야 한다"
 grep -q "짝이 아니다" /tmp/o0 || { tail -20 /tmp/o0; fail "키 불일치가 아닌 이유로 멈췄다"; }
@@ -90,7 +92,9 @@ cp /ca/old.key /params/privkey.pem
 echo "ok 중간 실패(키 불일치)에서 멈추고 임시 파일 정리"
 
 rm /params/cert.pem
-bash $S > /tmp/o0 2>&1 && fail "저장된 인증서가 없는데 성공했다"
+OLD_SERVER_STOPPED=1 bash $S $A $A $C > /tmp/o0 2>&1 && fail "저장된 인증서가 없는데 성공했다"
+grep -q "받지 못했다" /tmp/o0 || { tail -5 /tmp/o0; fail "인증서가 아닌 이유로 멈췄다"; }
+[ ! -e /etc/cron.d/devine-metrics ] || fail "앱을 띄우기 전에 실패했는데 지표 cron이 남는다"
 bash $S cert > /tmp/o0 2>&1 || { tail -5 /tmp/o0; fail "저장된 인증서가 없을 때 새로 발급할 수 없다"; }
 cmp -s /params/cert.pem /ca/new.pem || fail "새 인증서가 Parameter Store에 올라가지 않았다"
 cp /ca/old.pem /params/cert.pem; cp /ca/old.key /params/privkey.pem
@@ -145,6 +149,7 @@ bash $S > /tmp/o4 2>&1 && fail "운영 중인 서버에서 다시 실행됐다"
 grep -q "돌고 있다" /tmp/o4 || fail "운영 중 확인이 아닌 이유로 멈췄다"
 docker stop devine-nginx > /dev/null
 bash $S > /tmp/o4 2>&1 && fail "nginx만 죽은 운영 서버에서 실행됐다"
+grep -q "돌고 있다" /tmp/o4 || fail "운영 중 확인이 아닌 이유로 멈췄다"
 docker start devine-nginx > /dev/null
 echo "ok 운영 중인 서버에서는 거부"
 
