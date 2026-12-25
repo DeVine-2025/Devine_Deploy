@@ -1,9 +1,9 @@
 #!/bin/bash
 # 운영 svc 서버를 빈 Ubuntu 22.04에서 만든다(root로 실행, 실패하면 같은 명령을 다시 실행해도 된다)
 #   setup-prod.sh                            : 스왑·Docker·레포·설정·인증서까지 준비만 한다(앱과 지표 전송은 켜지 않는다)
-#   OLD_SERVER_STOPPED=1 setup-prod.sh <api SHA> <realtime SHA> <ai SHA>
+#   sudo OLD_SERVER_STOPPED=1 bash setup-prod.sh <api SHA> <realtime SHA> <ai SHA>
 #                                            : 준비 + 그 커밋의 이미지로 앱과 nginx까지 띄운다. 옛 서버가 삭제·중지됐는지 콘솔에서 먼저 확인한다
-#   setup-prod.sh cert                       : 고정 IP를 옮긴 뒤 한 번. certbot으로 새로 발급해 자동 갱신을 켠다
+#   setup-prod.sh cert                       : 고정 IP를 옮긴 뒤 한 번. certbot으로 새로 발급해 자동 갱신을 켠다(저장된 인증서가 없거나 만료됐으면 앱보다 먼저)
 # 서버 조건: 역할 devine-s3-role, 운영 svc와 같은 서브넷·보안 그룹, IMDS 홉 제한 2
 # 받기: curl -fsSLo /tmp/setup-prod.sh https://raw.githubusercontent.com/DeVine-2025/DeVine_Deploy/main/iac/aws/scripts/setup-prod.sh
 # 서비스별 마지막 배포 SHA(서로 다를 수 있다. 30일이 지났으면 Actions cd.yml의 서비스별 deploy job에서 찾는다):
@@ -64,9 +64,9 @@ fetch_cert() {
   trap 'rm -rf "$tmp"' RETURN EXIT
   for f in cert chain privkey; do
     aws ssm get-parameter --region "$REGION" --name "/devine/prod/tls/$DOMAIN/$f" --with-decryption \
-      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem"
+      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem" || die "Parameter Store에서 인증서($f)를 받지 못했다. 없으면 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
   done
-  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다"
+  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다. 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
   [ "$(openssl x509 -in "$tmp/cert.pem" -noout -pubkey)" = "$(openssl pkey -in "$tmp/privkey.pem" -pubout)" ] \
     || die "Parameter Store의 인증서와 개인키가 짝이 아니다"
   cat "$tmp/cert.pem" "$tmp/chain.pem" > "$tmp/fullchain.pem"
@@ -76,13 +76,12 @@ fetch_cert() {
 }
 
 issue_cert() {
-  running devine-nginx || die "devine-nginx가 떠 있지 않다. 먼저 앱을 띄운다"
   # standalone이 80 포트를 쓰므로 nginx를 잠시 멈춘다. 이 훅은 갱신 설정에도 저장된다
   certbot certonly --standalone --non-interactive --agree-tos -m admin@devine.kr -d "$DOMAIN" \
-    --pre-hook "docker stop devine-nginx" --post-hook "docker start devine-nginx"
+    --pre-hook "docker stop devine-nginx || true" --post-hook "docker start devine-nginx || true"
   # 최초 발급은 deploy 훅이 돌지 않는다
   for hook in "$HOOKS"/*.sh; do RENEWED_LINEAGE=/etc/letsencrypt/live/$DOMAIN "$hook"; done
-  docker exec devine-nginx nginx -s reload
+  ! running devine-nginx || docker exec devine-nginx nginx -s reload
   echo "인증서 발급 완료. 갱신 시험: certbot renew --dry-run (nginx가 잠시 멈춘다)"
 }
 
@@ -92,12 +91,12 @@ if [ "${1:-}" = cert ] && [ $# -eq 1 ]; then issue_cert; exit 0; fi
 for sha in "$@"; do [[ $sha =~ ^[0-9a-f]{40}$ ]] || die "커밋 SHA 40자가 아니다: $sha"; done
 
 # 운영 중인 서버에서 돌리면 apt가 Docker를 재시작해 서비스가 끊긴다
-! running devine-nginx || die "이 서버에서 devine-nginx가 돌고 있다"
+[ -z "$(docker ps -q --filter name=^devine- 2> /dev/null)" ] || die "이 서버에서 devine 컨테이너가 돌고 있다"
 if [ $# -eq 3 ]; then
   # 두 서버에서 앱이 함께 돌면 스케줄러가 마감 알림·임베딩 요청을 두 번 보낸다
   ! curl -sk -m 10 -o /dev/null "https://$DOMAIN/" || die "$DOMAIN 이 아직 응답한다. 옛 서버의 앱을 먼저 멈춘다"
   # 응답이 없어도 nginx만 죽었을 수 있어 사람의 확인을 받는다
-  [ "${OLD_SERVER_STOPPED:-}" = 1 ] || die "옛 서버가 삭제·중지됐는지 확인하고 OLD_SERVER_STOPPED=1을 붙인다"
+  [ "${OLD_SERVER_STOPPED:-}" = 1 ] || die "옛 서버가 삭제·중지됐는지 확인하고 sudo OLD_SERVER_STOPPED=1 bash setup-prod.sh ... 로 실행한다"
 fi
 
 install_base
@@ -115,13 +114,14 @@ if [ $# -eq 0 ]; then
   exit 0
 fi
 
+# 실패한 서버에 앱이 남으면 옛 서버를 다시 켰을 때 스케줄러가 겹치고, 재실행도 막힌다
+stop_all() { docker ps -q --filter name=^devine- | xargs -r docker stop > /dev/null; rm -f /etc/cron.d/devine-metrics; }
+trap 'stop_all; echo "실패해서 앱을 모두 멈췄다" >&2' EXIT
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy api "$1"
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy realtime "$2"
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy ai "$3"
 as_ubuntu /usr/local/bin/devine-deploy.sh nginx
-if ! curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN/actuator/health"; then
-  # 켜 두면 위의 "돌고 있다" 확인에 걸려 재실행할 수 없다
-  docker stop devine-nginx > /dev/null
-  die "앱은 떴지만 nginx를 거친 https 확인에 실패했다. nginx는 멈췄다"
-fi
-echo "복구 완료(이 서버 안에서 https 정상). 남은 일: ① 고정 IP를 이 서버로 옮긴다 ② Name 태그를 devine-prod-instance로 한다 ③ setup-prod.sh cert"
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN/actuator/health" \
+  || die "앱은 떴지만 nginx를 거친 https 확인에 실패했다"
+trap - EXIT
+echo "복구 완료(이 서버 안에서 https 정상). 남은 일: ① 고정 IP를 이 서버로 옮긴다 ② 옛 서버의 Name 태그를 바꾸고 이 서버를 devine-prod-instance로 한다(둘이면 배포가 두 서버로 나간다) ③ setup-prod.sh cert ④ iac/aws/envs/prod에서 terraform apply(알람이 새 서버를 보게)"

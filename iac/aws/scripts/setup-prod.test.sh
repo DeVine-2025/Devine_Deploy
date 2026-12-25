@@ -39,20 +39,20 @@ tail -20 /var/log/dockerd.log; exit 1
 SH
 cat > $B/aws <<'SH'
 #!/bin/bash
-for ((i = 1; i <= $#; i++)); do j=$((i + 1)); case ${!i} in --path) path=${!j} ;; --name) name=${!j} ;; esac; done
+for ((i = 1; i <= $#; i++)); do j=$((i + 1)); case ${!i} in --path) path=${!j} ;; --name) name=${!j} ;; --value) value=${!j} ;; esac; done
 case $2 in
   get-parameters-by-path) cat "/params/${path##*/}.json" ;;
-  get-parameter) cat "/params/${name##*/}.pem"; echo ;;
-  put-parameter) echo "$name" >> /put.log ;;
+  get-parameter) cat "/params/${name##*/}.pem" || exit 254; echo ;;
+  put-parameter) cp "${value#file://}" "/params/${name##*/}.pem" ;;
   *) exit 9 ;;
 esac
 SH
 cat > $B/certbot <<'SH'
 #!/bin/bash
-docker stop devine-nginx > /dev/null
+docker stop devine-nginx > /dev/null || true
 mkdir -p /etc/letsencrypt/live/api.devine.kr && cd /etc/letsencrypt/live/api.devine.kr
 cp /ca/new.pem cert.pem; cp /ca/ca.pem chain.pem; cat cert.pem chain.pem > fullchain.pem; cp /ca/new.key privkey.pem
-docker start devine-nginx > /dev/null
+docker start devine-nginx > /dev/null || true
 SH
 chmod +x $B/{swapon,systemctl,aws,certbot}
 
@@ -89,7 +89,13 @@ find /tmp -mindepth 1 -maxdepth 1 -type d -name 'tmp.*' | grep -q . && fail "실
 cp /ca/old.key /params/privkey.pem
 echo "ok 중간 실패(키 불일치)에서 멈추고 임시 파일 정리"
 
-# 그 사이 main의 스크립트가 고쳐진 상황
+rm /params/cert.pem
+bash $S > /tmp/o0 2>&1 && fail "저장된 인증서가 없는데 성공했다"
+bash $S cert > /tmp/o0 2>&1 || { tail -5 /tmp/o0; fail "저장된 인증서가 없을 때 새로 발급할 수 없다"; }
+cmp -s /params/cert.pem /ca/new.pem || fail "새 인증서가 Parameter Store에 올라가지 않았다"
+cp /ca/old.pem /params/cert.pem; cp /ca/old.key /params/privkey.pem
+echo "ok 저장된 인증서가 없으면 cert로 먼저 발급"
+
 echo '# e2-new' >> iac/aws/scripts/devine-metrics.sh
 git -c user.email=t@t -c user.name=t commit -qam fix && git push -q /origin.git main && chown -R ubuntu:ubuntu /origin.git
 
@@ -123,6 +129,8 @@ export OLD_SERVER_STOPPED=1
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=wrong -keyout /params/privkey.pem -out /params/cert.pem 2> /dev/null
 bash $S $A $A $C > /tmp/o2 2>&1 && fail "믿을 수 없는 인증서인데 성공으로 끝났다"
 grep -q "https 확인에 실패" /tmp/o2 || { tail /tmp/o2; fail "https 확인이 아닌 이유로 멈췄다"; }
+[ -z "$(docker ps -q --filter name=^devine-)" ] || fail "실패 뒤 앱이 켜져 있다"
+[ ! -e /etc/cron.d/devine-metrics ] || fail "실패 뒤 지표 cron이 남는다"
 cp /ca/old.pem /params/cert.pem; cp /ca/ca.pem /params/chain.pem; cp /ca/old.key /params/privkey.pem
 
 start=$SECONDS
@@ -135,12 +143,15 @@ echo "ok https 확인 실패 뒤 같은 명령으로 재실행, 앱 3개·nginx 
 
 bash $S > /tmp/o4 2>&1 && fail "운영 중인 서버에서 다시 실행됐다"
 grep -q "돌고 있다" /tmp/o4 || fail "운영 중 확인이 아닌 이유로 멈췄다"
+docker stop devine-nginx > /dev/null
+bash $S > /tmp/o4 2>&1 && fail "nginx만 죽은 운영 서버에서 실행됐다"
+docker start devine-nginx > /dev/null
 echo "ok 운영 중인 서버에서는 거부"
 
 bash $S cert > /tmp/o5 2>&1 || { tail -20 /tmp/o5; fail "cert 실패"; }
 sleep 2
 [ "$(served)" = "$(serial /ca/new.pem)" ] || fail "새 인증서로 바뀌지 않았다"
-[ "$(sort -u /put.log | wc -l)" = 3 ] || fail "새 인증서가 Parameter Store에 올라가지 않았다"
+cmp -s /params/cert.pem /ca/new.pem && cmp -s /params/privkey.pem /ca/new.key || fail "새 인증서가 Parameter Store에 올라가지 않았다"
 echo "ok 새 인증서 발급 뒤 nginx·Parameter Store 반영(certbot은 가짜)"
 echo PASS
 IN

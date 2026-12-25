@@ -1,5 +1,5 @@
 #!/bin/bash
-# 사용: deploy.sh deploy <api|realtime|ai> <커밋 SHA 태그> | deploy.sh nginx(없으면 띄운다) | deploy.sh status
+# 사용: deploy.sh deploy <api|realtime|ai> <커밋 SHA 태그> | deploy.sh nginx(띄운다. 설정이 바뀌었으면 다시 만들어 잠깐 끊긴다) | deploy.sh status
 # 운영 svc에서 서비스 하나를 digest로 고정해 교체하고, 헬스 체크에 실패하면 직전 이미지로 되돌린다
 # SSM 문서 devine-prod-deploy가 ubuntu 사용자로 부른다. 출력은 퍼블릭 Actions 로그에 남으므로 컨테이너 로그는 서버 파일에만 쓴다
 set -euo pipefail
@@ -22,7 +22,14 @@ if [ "${1:-}" = status ]; then
   exit 0
 fi
 
+# ubuntu 전용 디렉터리에 두어 root·ubuntu가 번갈아 만들어 권한이 엇갈리지 않게 한다. 대기 300초는 SSM 제한(1200초) 안에 롤백까지 끝내기 위함
+lock() {
+  exec 9> "$STATE/deploy.lock"
+  flock -w 300 9 || { echo "다른 배포가 300초 넘게 진행 중" >&2; exit 1; }
+}
+
 if [ "${1:-}" = nginx ]; then
+  lock
   dc up -d --no-deps nginx
   exit 0
 fi
@@ -32,9 +39,7 @@ svc=$2 tag=$3
 [[ $svc =~ ^(api|realtime|ai)$ ]] || { echo "알 수 없는 서비스: $svc" >&2; exit 2; }
 [[ $tag =~ ^[0-9a-f]{40}$ ]] || { echo "운영 태그는 커밋 SHA 40자: $tag" >&2; exit 2; }
 
-# ubuntu 전용 디렉터리에 두어 root·ubuntu가 번갈아 만들어 권한이 엇갈리지 않게 한다. 대기 300초는 SSM 제한(1200초) 안에 롤백까지 끝내기 위함
-exec 9> "$STATE/deploy.lock"
-flock -w 300 9 || { echo "다른 배포가 300초 넘게 진행 중" >&2; exit 1; }
+lock
 echo "== $(date -Is) $svc $tag"
 
 git -C "$APP" fetch -q origin main
