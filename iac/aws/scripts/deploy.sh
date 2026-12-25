@@ -1,5 +1,5 @@
 #!/bin/bash
-# 사용: deploy.sh deploy <api|realtime|ai> <커밋 SHA 태그> | deploy.sh status
+# 사용: deploy.sh deploy <api|realtime|ai> <커밋 SHA 태그> | deploy.sh nginx(없으면 띄운다) | deploy.sh status
 # 운영 svc에서 서비스 하나를 digest로 고정해 교체하고, 헬스 체크에 실패하면 직전 이미지로 되돌린다
 # SSM 문서 devine-prod-deploy가 ubuntu 사용자로 부른다. 출력은 퍼블릭 Actions 로그에 남으므로 컨테이너 로그는 서버 파일에만 쓴다
 set -euo pipefail
@@ -19,6 +19,11 @@ dc() {
 if [ "${1:-}" = status ]; then
   docker ps --filter name=devine- --format '{{.Names}}\t{{.Image}}\t{{.Status}}'
   tail -n 10 "$STATE/history.log" 2> /dev/null || true
+  exit 0
+fi
+
+if [ "${1:-}" = nginx ]; then
+  dc up -d --no-deps nginx
   exit 0
 fi
 
