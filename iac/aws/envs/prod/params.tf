@@ -2,7 +2,7 @@ locals {
   param_arn = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter"
 }
 
-# svc 역할(devine-s3-role)은 CloudFormation 소유라 역할은 두고 인라인 정책만 붙인다
+# svc 역할(devine-s3-role)은 아직 Terraform 밖이라 역할은 두고 인라인 정책만 붙인다
 resource "aws_iam_role_policy" "svc_params" {
   name = "devine-prod-params"
   role = "devine-s3-role"

@@ -1,4 +1,4 @@
-# 운영 이미지 버킷은 CloudFormation 소유다. 템플릿에 없는 버전 관리·수명 주기만 여기서 관리한다
+# 운영 이미지 버킷은 아직 Terraform 밖이다. 버전 관리·수명 주기만 여기서 관리한다
 resource "aws_s3_bucket_versioning" "prod_images" {
   bucket = "public-devine-bucket"
   versioning_configuration {
