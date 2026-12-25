@@ -43,7 +43,7 @@ for ((i = 1; i <= $#; i++)); do j=$((i + 1)); case ${!i} in --path) path=${!j} ;
 case $2 in
   get-parameters-by-path) cat "/params/${path##*/}.json" ;;
   get-parameter) cat "/params/${name##*/}.pem" || exit 254; echo ;;
-  put-parameter) cp "${value#file://}" "/params/${name##*/}.pem" ;;
+  put-parameter) [ ! -e /deny ] || exit 254; cp "${value#file://}" "/params/${name##*/}.pem" ;;
   *) exit 9 ;;
 esac
 SH
@@ -135,6 +135,8 @@ bash $S $A $A $C > /tmp/o2 2>&1 && fail "믿을 수 없는 인증서인데 성�
 grep -q "https 확인에 실패" /tmp/o2 || { tail /tmp/o2; fail "https 확인이 아닌 이유로 멈췄다"; }
 [ -z "$(docker ps -q --filter name=^devine-)" ] || fail "실패 뒤 앱이 켜져 있다"
 [ ! -e /etc/cron.d/devine-metrics ] || fail "실패 뒤 지표 cron이 남는다"
+bash $S cert > /tmp/o2 2>&1 || { tail -5 /tmp/o2; fail "앱 기동 실패 뒤 cert가 실패했다"; }
+[ -z "$(docker ps -q --filter name=^devine-)" ] || fail "앱 기동 실패 뒤 cert가 nginx를 켰다"
 cp /ca/old.pem /params/cert.pem; cp /ca/ca.pem /params/chain.pem; cp /ca/old.key /params/privkey.pem
 
 start=$SECONDS
@@ -143,7 +145,7 @@ for s in api realtime ai nginx; do [ "$(docker inspect -f '{{.State.Running}}' d
 [ "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' devine-nginx)" = awslogs ] || fail "nginx가 awslogs가 아니다"
 [ -e /etc/cron.d/devine-metrics ] || fail "지표 cron이 없다"
 [ "$(served)" = "$(serial /ca/old.pem)" ] || fail "Parameter Store 인증서로 응답하지 않는다"
-echo "ok https 확인 실패 뒤 같은 명령으로 재실행, 앱 3개·nginx 기동, https 200 ($((SECONDS - start))초)"
+echo "ok https 확인 실패 뒤 cert를 하고 같은 명령으로 재실행, 앱 3개·nginx 기동, https 200 ($((SECONDS - start))초)"
 
 bash $S > /tmp/o4 2>&1 && fail "운영 중인 서버에서 다시 실행됐다"
 grep -q "돌고 있다" /tmp/o4 || fail "운영 중 확인이 아닌 이유로 멈췄다"
@@ -153,10 +155,21 @@ grep -q "돌고 있다" /tmp/o4 || fail "운영 중 확인이 아닌 이유로 �
 docker start devine-nginx > /dev/null
 echo "ok 운영 중인 서버에서는 거부"
 
-bash $S cert > /tmp/o5 2>&1 || { tail -20 /tmp/o5; fail "cert 실패"; }
+touch /deny
+bash $S cert > /tmp/o5 2>&1 && fail "Parameter Store에 올리지 못했는데 성공으로 끝났다"
 sleep 2
-[ "$(served)" = "$(serial /ca/new.pem)" ] || fail "새 인증서로 바뀌지 않았다"
+[ "$(served)" = "$(serial /ca/new.pem)" ] || fail "올리기에 실패하면 nginx가 새 인증서로 바뀌지 않는다"
+grep -q "올리지 못했다" /tmp/o5 || { tail /tmp/o5; fail "올리기 실패가 아닌 이유로 멈췄다"; }
+rm /deny
+bash $S cert > /tmp/o5 2>&1 || { tail -20 /tmp/o5; fail "cert 실패"; }
 cmp -s /params/cert.pem /ca/new.pem && cmp -s /params/privkey.pem /ca/new.key || fail "새 인증서가 Parameter Store에 올라가지 않았다"
-echo "ok 새 인증서 발급 뒤 nginx·Parameter Store 반영(certbot은 가짜)"
+echo "ok 새 인증서 발급 뒤 nginx·Parameter Store 반영, 올리기가 실패해도 nginx는 반영(certbot은 가짜)"
+
+kill "$(pidof dockerd)"
+for _ in $(seq 60); do pidof dockerd > /dev/null || break; sleep 1; done
+bash $S > /tmp/o6 2>&1 && fail "Docker가 꺼진 운영 서버에서 실행됐다"
+grep -q "응답하지 않는다" /tmp/o6 || { tail /tmp/o6; fail "Docker 확인이 아닌 이유로 멈췄다"; }
+[ -e /etc/cron.d/devine-metrics ] || fail "Docker가 꺼진 운영 서버의 지표 cron을 지웠다"
+echo "ok Docker가 꺼진 운영 서버에서는 거부"
 echo PASS
 IN

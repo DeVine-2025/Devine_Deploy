@@ -82,8 +82,11 @@ issue_cert() {
   certbot certonly --standalone --non-interactive --agree-tos -m admin@devine.kr -d "$DOMAIN" \
     --pre-hook "docker stop devine-nginx || true" --post-hook "docker start devine-nginx || true"
   # 최초 발급은 deploy 훅이 돌지 않는다
-  for hook in "$HOOKS"/*.sh; do RENEWED_LINEAGE=/etc/letsencrypt/live/$DOMAIN "$hook"; done
+  export RENEWED_LINEAGE=/etc/letsencrypt/live/$DOMAIN
+  "$HOOKS/devine-nginx-sync.sh"
   ! running devine-nginx || docker exec devine-nginx nginx -s reload
+  # 올리기가 실패해도 nginx는 새 인증서를 쓰도록 마지막에 한다
+  "$HOOKS/devine-cert-to-ssm.sh" || die "인증서는 발급돼 이 서버에 반영됐지만 Parameter Store에 올리지 못했다. 위 오류를 고치고 cert를 다시 실행한다"
   echo "인증서 발급 완료. 갱신 시험: certbot renew --dry-run (nginx가 잠시 멈춘다)"
 }
 
@@ -93,7 +96,11 @@ if [ "${1:-}" = cert ] && [ $# -eq 1 ]; then issue_cert; exit 0; fi
 for sha in "$@"; do [[ $sha =~ ^[0-9a-f]{40}$ ]] || die "커밋 SHA 40자가 아니다: $sha"; done
 
 # 운영 중인 서버에서 돌리면 apt가 Docker를 재시작해 서비스가 끊긴다
-[ -z "$(docker ps -q --filter name=^devine- 2> /dev/null)" ] || die "이 서버에서 devine 컨테이너가 돌고 있다"
+if command -v docker > /dev/null; then
+  # 데몬만 꺼진 운영 서버에서 Docker를 켜면 앱이 함께 살아난다
+  up=$(docker ps -q --filter name=^devine-) || die "Docker가 설치돼 있는데 응답하지 않는다. systemctl start docker로 켠 뒤 다시 실행한다(운영하던 서버면 앱도 함께 켜진다)"
+  [ -z "$up" ] || die "이 서버에서 devine 컨테이너가 돌고 있다"
+fi
 if [ $# -eq 3 ]; then
   # 두 서버에서 앱이 함께 돌면 스케줄러가 마감 알림·임베딩 요청을 두 번 보낸다
   ! curl -sk -m 10 -o /dev/null "https://$DOMAIN/" || die "$DOMAIN 이 아직 응답한다. 옛 서버의 앱을 먼저 멈춘다"
@@ -117,7 +124,11 @@ if [ $# -eq 0 ]; then
 fi
 
 # 실패한 서버에 앱이 남으면 옛 서버를 다시 켰을 때 스케줄러가 겹치고, 재실행도 막힌다
-stop_all() { docker ps -q --filter name=^devine- | xargs -r docker stop > /dev/null; }
+# nginx는 지운다. 남겨 두면 cert의 post-hook이 앱 없이 켜서 재시작을 반복한다
+stop_all() {
+  docker ps -q --filter name=^devine- | xargs -r docker stop > /dev/null
+  docker rm -f devine-nginx > /dev/null 2>&1 || true
+}
 trap 'stop_all; echo "실패해서 앱을 모두 멈췄다" >&2' EXIT
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy api "$1"
 as_ubuntu /usr/local/bin/devine-deploy.sh deploy realtime "$2"
