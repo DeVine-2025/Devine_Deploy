@@ -14,6 +14,10 @@ resource "aws_vpc" "prod" {
 resource "aws_internet_gateway" "prod" {
   vpc_id = aws_vpc.prod.id
   tags   = { Name = "devine-igw-prod" }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 locals {
@@ -35,6 +39,10 @@ resource "aws_subnet" "prod" {
   cidr_block              = each.value.cidr
   map_public_ip_on_launch = each.value.public
   tags                    = { Name = each.value.name }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_route_table" "public" {
@@ -45,12 +53,20 @@ resource "aws_route_table" "public" {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.prod.id
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # 바깥으로 나가는 경로가 없다. S3 게이트웨이 엔드포인트 연결은 db_dump.tf에 있다
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.prod.id
   tags   = { Name = "devine-private-rt-prod" }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_route_table_association" "prod" {
@@ -95,6 +111,10 @@ resource "aws_security_group" "app" {
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_security_group" "db" {
@@ -130,6 +150,10 @@ resource "aws_security_group" "db" {
     to_port          = 0
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
