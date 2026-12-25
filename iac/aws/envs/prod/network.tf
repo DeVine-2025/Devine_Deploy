@@ -81,6 +81,7 @@ resource "aws_route_table_association" "prod" {
 
 # 보안 그룹 이름은 CloudFormation이 붙인 것이고 바꾸면 그룹이 새로 만들어지므로 name을 적지 않는다
 resource "aws_security_group" "app" {
+  #checkov:skip=CKV_AWS_23:기본 아웃바운드 규칙에 설명이 없다. 설명만 넣어도 운영 규칙을 다시 만들게 되어 그대로 가져온다
   #checkov:skip=CKV_AWS_260:80은 https로 돌려보내기와 certbot 발급에 쓴다
   #checkov:skip=CKV_AWS_382:apt, Docker Hub, 외부 API로 나가야 한다
   description = "App servers - HTTP/HTTPS inbound, internal 8080"
@@ -122,6 +123,7 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_security_group" "db" {
+  #checkov:skip=CKV_AWS_23:기본 아웃바운드 규칙에 설명이 없다. 설명만 넣어도 운영 규칙을 다시 만들게 되어 그대로 가져온다
   #checkov:skip=CKV_AWS_382:서브넷에 바깥 경로가 없어 S3 엔드포인트로만 나간다
   description = "DB server - access only from App SG"
   vpc_id      = aws_vpc.prod.id
