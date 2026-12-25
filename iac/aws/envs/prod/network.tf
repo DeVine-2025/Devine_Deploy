@@ -60,8 +60,10 @@ resource "aws_route_table" "public" {
 }
 
 # 바깥으로 나가는 경로가 없다. S3 게이트웨이 엔드포인트 연결은 db_dump.tf에 있다
+# route를 아예 적지 않으면 콘솔에서 추가한 경로가 plan에 나오지 않는다
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.prod.id
+  route  = []
   tags   = { Name = "devine-private-rt-prod" }
 
   lifecycle {
