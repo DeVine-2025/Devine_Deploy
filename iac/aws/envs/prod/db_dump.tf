@@ -26,23 +26,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "db_backup" {
   }
 }
 
-data "aws_vpc" "prod" {
-  filter {
-    name   = "tag:Name"
-    values = ["devine-vpc-prod"]
-  }
-}
-
-# 아직 Terraform 밖인 라우트 테이블이라 테이블은 건드리지 않고 엔드포인트 연결만 만든다
-data "aws_route_table" "private" {
-  filter {
-    name   = "tag:Name"
-    values = ["devine-private-rt-prod"]
-  }
-}
-
 resource "aws_vpc_endpoint" "s3" {
-  vpc_id            = data.aws_vpc.prod.id
+  vpc_id            = aws_vpc.prod.id
   service_name      = "com.amazonaws.${var.region}.s3"
   vpc_endpoint_type = "Gateway"
   tags              = { Name = "devine-prod-s3" }
@@ -60,7 +45,7 @@ resource "aws_vpc_endpoint" "s3" {
 
 resource "aws_vpc_endpoint_route_table_association" "s3_private" {
   vpc_endpoint_id = aws_vpc_endpoint.s3.id
-  route_table_id  = data.aws_route_table.private.id
+  route_table_id  = aws_route_table.private.id
 }
 
 resource "aws_iam_role" "db_backup" {

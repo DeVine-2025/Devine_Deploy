@@ -12,10 +12,10 @@ resource "aws_cloudwatch_log_group" "svc" {
   retention_in_days = 30
 }
 
-# svc 역할(devine-s3-role)은 아직 Terraform 밖이라 인라인 정책만 붙인다. 그룹은 Terraform이 만들므로 그룹 생성 권한은 주지 않는다
+# 그룹은 Terraform이 만들므로 그룹 생성 권한은 주지 않는다
 resource "aws_iam_role_policy" "svc_logs" {
   name = "devine-prod-logs"
-  role = "devine-s3-role"
+  role = aws_iam_role.svc.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

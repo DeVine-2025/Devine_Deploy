@@ -1,16 +1,16 @@
 resource "aws_vpc_ipv6_cidr_block_association" "prod" {
-  vpc_id                           = data.aws_vpc.prod.id
+  vpc_id                           = aws_vpc.prod.id
   assign_generated_ipv6_cidr_block = true
 }
 
 resource "aws_egress_only_internet_gateway" "prod" {
-  vpc_id = data.aws_vpc.prod.id
+  vpc_id = aws_vpc.prod.id
   tags   = { Name = "devine-prod-eigw" }
 }
 
-# 기존 DB 서브넷은 아직 Terraform 밖이라 건드리지 않고 검증 전용 서브넷을 따로 둔다
+# 운영 DB 서브넷에 IPv6 바깥 경로를 열지 않으려고 검증 전용 서브넷을 따로 둔다
 resource "aws_subnet" "restore_check" {
-  vpc_id                          = data.aws_vpc.prod.id
+  vpc_id                          = aws_vpc.prod.id
   availability_zone               = "${var.region}a"
   cidr_block                      = "10.0.40.0/24"
   ipv6_cidr_block                 = cidrsubnet(aws_vpc_ipv6_cidr_block_association.prod.ipv6_cidr_block, 8, 64)
@@ -19,7 +19,7 @@ resource "aws_subnet" "restore_check" {
 }
 
 resource "aws_route_table" "restore_check" {
-  vpc_id = data.aws_vpc.prod.id
+  vpc_id = aws_vpc.prod.id
   tags   = { Name = "devine-prod-restore-check-rt" }
 
   route {
@@ -41,7 +41,7 @@ resource "aws_vpc_endpoint_route_table_association" "s3_restore_check" {
 resource "aws_security_group" "restore_check" {
   name        = "devine-prod-restore-check"
   description = "restore check instance, no inbound"
-  vpc_id      = data.aws_vpc.prod.id
+  vpc_id      = aws_vpc.prod.id
 }
 
 resource "aws_vpc_security_group_egress_rule" "restore_check_v4" {
