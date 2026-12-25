@@ -3,7 +3,7 @@
 #   setup-prod.sh                            : 스왑·Docker·레포·설정·인증서까지 준비만 한다(앱과 지표 전송은 켜지 않는다)
 #   sudo OLD_SERVER_STOPPED=1 bash setup-prod.sh <api SHA> <realtime SHA> <ai SHA>
 #                                            : 준비 + 그 커밋의 이미지로 앱과 nginx까지 띄운다. 옛 서버가 삭제·중지됐는지 콘솔에서 먼저 확인한다
-#   setup-prod.sh cert                       : 고정 IP를 옮긴 뒤 한 번. certbot으로 새로 발급해 자동 갱신을 켠다(저장된 인증서가 없거나 만료됐으면 앱보다 먼저)
+#   setup-prod.sh cert                       : 옛 서버를 멈추고 고정 IP를 옮긴 뒤 한 번. certbot으로 새로 발급해 자동 갱신을 켠다(저장된 인증서가 없거나 만료됐으면 앱보다 먼저)
 # 서버 조건: 역할 devine-s3-role, 운영 svc와 같은 서브넷·보안 그룹, IMDS 홉 제한 2
 # 받기: curl -fsSLo /tmp/setup-prod.sh https://raw.githubusercontent.com/DeVine-2025/DeVine_Deploy/main/iac/aws/scripts/setup-prod.sh
 # 서비스별 마지막 배포 SHA(서로 다를 수 있다. 30일이 지났으면 Actions cd.yml의 서비스별 deploy job에서 찾는다):
@@ -17,6 +17,7 @@ REPO_URL=${REPO_URL:-https://github.com/DeVine-2025/DeVine_Deploy}
 APP=/home/ubuntu/Devine_Deploy
 SSL=$APP/service/nginx/ssl/live/$DOMAIN
 HOOKS=/etc/letsencrypt/renewal-hooks/deploy
+NO_CERT="옛 서버가 살아 있으면 거기서 RENEWED_LINEAGE=/etc/letsencrypt/live/$DOMAIN $HOOKS/devine-cert-to-ssm.sh 로 올리고, 없으면 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
 
 die() { echo "중단: $*" >&2; exit 1; }
 as_ubuntu() { sudo -u ubuntu -H "$@"; }
@@ -64,9 +65,9 @@ fetch_cert() {
   trap 'rm -rf "$tmp"' RETURN EXIT
   for f in cert chain privkey; do
     aws ssm get-parameter --region "$REGION" --name "/devine/prod/tls/$DOMAIN/$f" --with-decryption \
-      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem" || die "Parameter Store에서 인증서($f)를 받지 못했다. 없으면 옛 서버를 멈추고 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
+      --query Parameter.Value --output text | sed '/^$/d' > "$tmp/$f.pem" || die "Parameter Store에서 인증서($f)를 받지 못했다. $NO_CERT"
   done
-  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다. 옛 서버를 멈추고 고정 IP를 옮긴 뒤 setup-prod.sh cert를 먼저 실행한다"
+  openssl x509 -in "$tmp/cert.pem" -noout -checkend 0 > /dev/null || die "Parameter Store의 인증서가 만료됐다. $NO_CERT"
   [ "$(openssl x509 -in "$tmp/cert.pem" -noout -pubkey)" = "$(openssl pkey -in "$tmp/privkey.pem" -pubout)" ] \
     || die "Parameter Store의 인증서와 개인키가 짝이 아니다"
   cat "$tmp/cert.pem" "$tmp/chain.pem" > "$tmp/fullchain.pem"
@@ -124,6 +125,6 @@ as_ubuntu /usr/local/bin/devine-deploy.sh deploy ai "$3"
 as_ubuntu /usr/local/bin/devine-deploy.sh nginx
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN/actuator/health" \
   || die "앱은 떴지만 nginx를 거친 https 확인에 실패했다"
-trap - EXIT
 install -m 644 "$APP/iac/aws/scripts/devine-metrics.cron" /etc/cron.d/devine-metrics
+trap - EXIT
 echo "복구 완료(이 서버 안에서 https 정상). 남은 일: ① 고정 IP를 이 서버로 옮긴다 ② 옛 서버의 Name 태그를 바꾸고 이 서버를 devine-prod-instance로 한다(둘이면 배포가 두 서버로 나간다) ③ setup-prod.sh cert ④ iac/aws/envs/prod에서 terraform apply(알람이 새 서버를 보게). 앱보다 먼저 cert를 했으면 ①③은 끝난 것이다"
