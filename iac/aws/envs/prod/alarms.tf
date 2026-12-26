@@ -6,7 +6,7 @@ locals {
 # devine-metrics.sh(cron 5분)가 이 네임스페이스로만 보낸다
 resource "aws_iam_role_policy" "svc_metrics" {
   name = "devine-prod-metrics"
-  role = "devine-s3-role"
+  role = aws_iam_role.svc.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
