@@ -1,14 +1,17 @@
 #!/bin/bash
-# QA compose 병합 결과 시험. 서버와 같은 compose(Docker 29.5.2 CLI)로 본다
+# QA compose 병합 결과 시험. Docker 29.5.2 CLI(compose 5.x)로 본다. `!override`는 compose 2.24.4 이상이 필요하다
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../../.." && pwd)
-docker run --rm -i -v "$repo/service:/src:ro" docker:29.5.2-cli sh -s <<'IN' > /tmp/devine-qa-cfg.json
+cfg=$(mktemp)
+trap 'rm -f "$cfg"' EXIT
+docker run --rm -i -v "$repo/service:/src:ro" docker:29.5.2-cli sh -s <<'IN' > "$cfg"
 set -e
 cp -r /src /svc && cd /svc && : > .env
-DOCKER_USERNAME=x DOMAIN=dev.example docker compose -f docker-compose.yml -f docker-compose.oci.yml config --format json 2> /dev/null
+export DOCKER_USERNAME=x DOMAIN=dev.example API_PORT=8080 REALTIME_PORT=8081 FAST_PORT=8000
+docker compose -f docker-compose.yml -f docker-compose.oci.yml config --format json
 IN
-python3 - /tmp/devine-qa-cfg.json <<'PY'
+python3 - "$cfg" <<'PY'
 import json, sys
 n = json.load(open(sys.argv[1]))["services"]["nginx"]
 targets = {v["target"] for v in n["volumes"]}
