@@ -8,7 +8,7 @@ resource "aws_egress_only_internet_gateway" "prod" {
   tags   = { Name = "devine-prod-eigw" }
 }
 
-# 기존 DB 서브넷은 CloudFormation 소유라 건드리지 않고 검증 전용 서브넷을 따로 둔다
+# 기존 DB 서브넷은 아직 Terraform 밖이라 건드리지 않고 검증 전용 서브넷을 따로 둔다
 resource "aws_subnet" "restore_check" {
   vpc_id                          = data.aws_vpc.prod.id
   availability_zone               = "${var.region}a"

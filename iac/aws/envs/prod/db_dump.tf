@@ -33,7 +33,7 @@ data "aws_vpc" "prod" {
   }
 }
 
-# CloudFormation 소유 라우트 테이블이라 테이블은 건드리지 않고 엔드포인트 연결만 만든다
+# 아직 Terraform 밖인 라우트 테이블이라 테이블은 건드리지 않고 엔드포인트 연결만 만든다
 data "aws_route_table" "private" {
   filter {
     name   = "tag:Name"

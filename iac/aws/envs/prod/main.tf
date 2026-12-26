@@ -23,7 +23,7 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-# svc·DB 인스턴스는 Terraform 밖(CloudFormation·수동)이라 이름으로 찾는다
+# svc·DB 인스턴스는 Terraform 밖(예전 CloudFormation·수동)이라 이름으로 찾는다
 data "aws_instance" "svc" {
   filter {
     name   = "tag:Name"
