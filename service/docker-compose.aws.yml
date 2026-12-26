@@ -8,7 +8,7 @@ x-jvm: &jvm
 services:
   nginx:
     volumes: !override
-      - ${NGINX_CONF_DIR:-./nginx/conf.d}:/etc/nginx/conf.d
+      - ./nginx/conf.d:/etc/nginx/conf.d
       - ./nginx/templates:/etc/nginx/templates
       - ./nginx/ssl:/etc/nginx/ssl
   api:
