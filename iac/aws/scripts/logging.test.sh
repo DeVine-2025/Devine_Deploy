@@ -37,7 +37,7 @@ PY
 mkdir -p /tmp/ssl/live/api.devine.kr && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=api.devine.kr \
   -keyout /tmp/ssl/live/api.devine.kr/privkey.pem -out /tmp/ssl/live/api.devine.kr/fullchain.pem 2> /dev/null
 docker run --rm --add-host api:127.0.0.1 --add-host realtime:127.0.0.1 --add-host ai:127.0.0.1 \
-  -v /tmp/svc/nginx/conf.d:/etc/nginx/conf.d:ro -v /tmp/ssl:/etc/nginx/ssl:ro nginx:1.31.9 nginx -t 2>&1 | tail -1 | grep -q successful \
+  -v /tmp/svc/nginx/conf.d:/etc/nginx/conf.d:ro -v /tmp/ssl:/etc/nginx/ssl:ro nginx:1.31.11 nginx -t 2>&1 | tail -1 | grep -q successful \
   || fail "nginx -t 실패"
 echo "nginx -t 통과"
 
