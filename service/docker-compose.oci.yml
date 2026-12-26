@@ -6,7 +6,8 @@ services:
       - API_PORT=${API_PORT}
       - REALTIME_PORT=${REALTIME_PORT}
       - DOMAIN=${DOMAIN:?DOMAIN}
-    volumes:
+    # 기본 compose의 로그 파일 마운트를 빼야 로그가 표준 출력(json-file 크기 제한)으로 간다
+    volumes: !override
       - ./nginx-nlb/templates:/etc/nginx/templates:ro
       - ./nginx-nlb/conf.d:/etc/nginx/conf.d
       - /etc/letsencrypt:/etc/letsencrypt:ro
